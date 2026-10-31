@@ -72,6 +72,13 @@ independent root:
 cyna test
 ```
 
+The release gate runs these unit tests, builds Cava with the selected compiler,
+and checks the output and exit status of all nine top-level classfile fixtures:
+
+```sh
+python3 scripts/release_gate.py --compiler /path/to/cyna
+```
+
 Use `cyna build --verbose` for phase progress or `cyna build --timings` for a
 phase summary after compilation.
 
