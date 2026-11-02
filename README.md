@@ -58,11 +58,11 @@ If Cyna has a language, runtime, library, or tooling limitation that prevents a 
 
 ## Testing
 
-Cava requires Cyna 0.4.0 with compiler fixes through commit
-`0459bd1f674ba452d00d3ff4392eaa37ddf54062` on
+Cava requires Cyna 0.4.1 with compiler fixes through commit
+`77a47fd1` on
 `neucine/cyna` `master`. Put that compiler's
 `zig-out/bin` on `PATH` before building or testing Cava. The initial 0.4.0
-release lacks fixes needed by this migration.
+and 0.4.1 releases lack fixes needed by this migration.
 
 Cava tests live beside their production modules as `src/*.test.cy` files.
 Each test file explicitly imports its sibling module and is compiled as an

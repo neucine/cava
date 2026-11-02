@@ -109,7 +109,7 @@ fn find_native_class_index(context: &Context, vm: &VM, name: string): usize ! In
     var classes = vm.method_area.classes[..];
     var index: usize = 0;
     while index < classes.len() {
-        const class = &classes[index];
+        const class = classes[index];
         if class.name == name {
             return index;
         }
