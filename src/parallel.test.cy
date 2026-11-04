@@ -88,9 +88,9 @@ fn await_parallel_completion(vm: &VM, pair: ParallelPair): void {
     assert(pair.runtime.arrays.set(pair.second, 1, .int_value(1)));
     var attempts: usize = 0;
     var done = false;
-    while !done and attempts < 5000 {
+    while not done and attempts < 5000 {
         done = parallel_flag(&pair.runtime, pair.first, 2) == 42 and parallel_flag(&pair.runtime, pair.second, 2) == 42;
-        if !done {
+        if not done {
             sleep_ms(1) catch (problem) {
                 assert(false);
                 return;
@@ -126,9 +126,9 @@ test "Java workers execute arithmetic and arrays while metadata is locked" {
     }
     var ready = false;
     var attempts: usize = 0;
-    while !ready and attempts < 5000 {
+    while not ready and attempts < 5000 {
         ready = parallel_flag(&runtime, arrays[0], 0) == 1 and parallel_flag(&runtime, arrays[1], 0) == 1;
-        if !ready {
+        if not ready {
             sleep_ms(1) catch (problem) {
                 assert(false);
                 return;

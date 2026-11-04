@@ -8,19 +8,19 @@ pub fn enter_monitor(runtime: ?Runtime, vm: &VM, reference: Reference): void ! I
     }
     if runtime is active_runtime {
         var acquired = false;
-        while !acquired {
+        while not acquired {
             if vm.heap.monitor_try_enter(reference) is actual {
                 acquired = actual;
             } else {
                 throw InstructionError.invalid_constant;
             }
-            if !acquired and !active_runtime.pause(1) {
+            if not acquired and not active_runtime.pause(1) {
                 throw InstructionError.invalid_constant;
             }
         }
         return;
     }
-    if !vm.heap.monitor_enter(reference) {
+    if not vm.heap.monitor_enter(reference) {
         throw InstructionError.invalid_constant;
     }
     return;
@@ -28,7 +28,7 @@ pub fn enter_monitor(runtime: ?Runtime, vm: &VM, reference: Reference): void ! I
 
 pub fn enter_method_monitor(runtime: ?Runtime, vm: &VM, class_index: usize, method_index: usize, receiver: ?Reference): ?Reference ! InstructionError {
     const access = vm.method_area.classes[class_index].methods[method_index].access_flags;
-    if !(MethodAccessFlags.synchronized in access) {
+    if not (MethodAccessFlags.synchronized in access) {
         return none;
     }
     var reference = Reference.init_null();
@@ -56,7 +56,7 @@ pub fn enter_method_monitor(runtime: ?Runtime, vm: &VM, class_index: usize, meth
 
 pub fn exit_method_monitor(vm: &VM, monitor: ?Reference): void ! InstructionError {
     if monitor is reference {
-        if !vm.heap.monitor_exit(reference) {
+        if not vm.heap.monitor_exit(reference) {
             throw InstructionError.invalid_constant;
         }
     }

@@ -198,8 +198,8 @@ test "reference descriptor default" {
 test "primitive descriptor detection" {
     assert(is_primitive_descriptor("I".bytes()));
     assert(is_primitive_descriptor("Z".bytes()));
-    assert(!is_primitive_descriptor("[I".bytes()));
-    assert(!is_primitive_descriptor("Ljava/lang/Object;".bytes()));
+    assert(not is_primitive_descriptor("[I".bytes()));
+    assert(not is_primitive_descriptor("Ljava/lang/Object;".bytes()));
 }
 
 test "access flags decode raw JVM bits" {
@@ -284,6 +284,6 @@ test "class metadata supports field and method lookup" {
         assert(false);
     }
 
-    assert(!class.has_field("answer", "I", false));
-    assert(!class.has_method("missing", "()V", true));
+    assert(not class.has_field("answer", "I", false));
+    assert(not class.has_method("missing", "()V", true));
 }

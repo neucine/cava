@@ -109,7 +109,7 @@ pub struct Heap {
         var index: usize = 0;
         while index < class.fields.len() {
             const field = class.fields[index];
-            if !field.is_static() {
+            if not field.is_static() {
                 fields.push(default_value(field.descriptor.bytes()));
             }
             index = index + 1;
@@ -512,7 +512,7 @@ pub struct Heap {
 
     pub fn current_thread_ref(self: &Heap): ?Reference {
         const current = current_monitor_owner_id();
-        if !lock_ok(self.java_threads_mutex) {
+        if not lock_ok(self.java_threads_mutex) {
             return self.current_thread;
         }
         const index = self.java_thread_index_by_id(current);
@@ -520,7 +520,7 @@ pub struct Heap {
         if index is actual_index {
             reference = self.java_threads[actual_index].reference;
         }
-        if !unlock_ok(self.java_threads_mutex) {
+        if not unlock_ok(self.java_threads_mutex) {
             return self.current_thread;
         }
         return reference;
@@ -533,7 +533,7 @@ pub struct Heap {
     }
 
     pub fn register_current_java_thread(self: &Heap, reference: Reference, native_id: ThreadId, started: bool, alive: bool): bool {
-        if !lock_ok(self.java_threads_mutex) {
+        if not lock_ok(self.java_threads_mutex) {
             return false;
         }
         if self.java_thread_index(reference) is existing_index {
@@ -557,7 +557,7 @@ pub struct Heap {
     }
 
     pub fn mark_java_thread_started(self: &Heap, reference: Reference): bool {
-        if !lock_ok(self.java_threads_mutex) {
+        if not lock_ok(self.java_threads_mutex) {
             return false;
         }
         if self.java_thread_index(reference) is existing_index {
@@ -579,7 +579,7 @@ pub struct Heap {
     }
 
     pub fn mark_java_thread_finished(self: &Heap, reference: Reference): bool {
-        if !lock_ok(self.java_threads_mutex) {
+        if not lock_ok(self.java_threads_mutex) {
             return false;
         }
         if self.java_thread_index(reference) is existing_index {
@@ -592,7 +592,7 @@ pub struct Heap {
     }
 
     pub fn java_thread_alive(self: &Heap, reference: Reference): bool {
-        if !lock_ok(self.java_threads_mutex) {
+        if not lock_ok(self.java_threads_mutex) {
             return false;
         }
         const index = self.java_thread_index(reference);
@@ -600,14 +600,14 @@ pub struct Heap {
         if index is actual_index {
             alive = self.java_threads[actual_index].alive;
         }
-        if !unlock_ok(self.java_threads_mutex) {
+        if not unlock_ok(self.java_threads_mutex) {
             return false;
         }
         return alive;
     }
 
     pub fn java_thread_started(self: &Heap, reference: Reference): bool {
-        if !lock_ok(self.java_threads_mutex) {
+        if not lock_ok(self.java_threads_mutex) {
             return false;
         }
         const index = self.java_thread_index(reference);
@@ -615,7 +615,7 @@ pub struct Heap {
         if index is actual_index {
             started = self.java_threads[actual_index].started;
         }
-        if !unlock_ok(self.java_threads_mutex) {
+        if not unlock_ok(self.java_threads_mutex) {
             return false;
         }
         return started;
@@ -623,13 +623,13 @@ pub struct Heap {
 
     pub fn monitor_enter(self: &Heap, reference: Reference): bool {
         var acquired = false;
-        while !acquired {
+        while not acquired {
             if self.monitor_try_enter(reference) is actual {
                 acquired = actual;
             } else {
                 return false;
             }
-            if !acquired {
+            if not acquired {
                 sleep_ms(1) catch (problem) {
                     return false;
                 };
@@ -642,7 +642,7 @@ pub struct Heap {
         if reference.is_null() {
             return none;
         }
-        if !lock_ok(self.monitor_table_mutex) {
+        if not lock_ok(self.monitor_table_mutex) {
             return none;
         }
         const monitor_index = self.monitor_index_or_create(reference);
@@ -681,11 +681,11 @@ pub struct Heap {
             return false;
         }
         const current = current_monitor_owner_id();
-        if !lock_ok(self.monitor_table_mutex) {
+        if not lock_ok(self.monitor_table_mutex) {
             return false;
         }
         const monitor_index = self.monitor_index(reference);
-        if !unlock_ok(self.monitor_table_mutex) {
+        if not unlock_ok(self.monitor_table_mutex) {
             return false;
         }
         if monitor_index is actual_index {
@@ -713,11 +713,11 @@ pub struct Heap {
             return false;
         }
         const current = current_monitor_owner_id();
-        if !lock_ok(self.monitor_table_mutex) {
+        if not lock_ok(self.monitor_table_mutex) {
             return false;
         }
         const monitor_index = self.monitor_index(reference);
-        if !unlock_ok(self.monitor_table_mutex) {
+        if not unlock_ok(self.monitor_table_mutex) {
             return false;
         }
         if monitor_index is actual_index {
@@ -746,7 +746,7 @@ pub struct Heap {
             return existing;
         }
         const mutex = Mutex.init();
-        if !mutex.is_valid() {
+        if not mutex.is_valid() {
             return none;
         }
         self.monitors.push(Monitor {
@@ -820,7 +820,7 @@ fn append_hierarchy_fields(fields: &List<Value>, class_index: usize, classes: []
     var field_index: usize = 0;
     while field_index < classes[class_index].fields.len() {
         const field = classes[class_index].fields[field_index];
-        if !field.is_static() {
+        if not field.is_static() {
             fields.push(default_value(field.descriptor.bytes()));
         }
         field_index = field_index + 1;

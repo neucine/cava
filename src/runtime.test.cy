@@ -88,7 +88,7 @@ test "runtime pause lets a worker enter while the calling Java thread sleeps" {
         actual.runtime.track(worker);
         var ready = false;
         var attempts: usize = 0;
-        while !ready and attempts < 1000 {
+        while not ready and attempts < 1000 {
             assert(actual.runtime.pause(1));
             const count = actual.completed.len() catch (problem) {
                 assert(false);

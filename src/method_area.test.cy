@@ -120,7 +120,7 @@ test "symbol pool deduplicates byte names" {
     pool.add("abc".bytes());
     pool.add("abc".bytes());
     assert(pool.contains("abc".bytes()));
-    assert(!pool.contains("xyz".bytes()));
+    assert(not pool.contains("xyz".bytes()));
     assert(pool.symbols.len() == 1);
     pool.clear();
 }
@@ -402,7 +402,7 @@ test "method area derives class metadata from classfile" {
     assert(class.fields.len() == 2);
     assert(class.fields[0].is_static());
     assert(class.fields[0].slot == 0);
-    assert(!class.fields[1].is_static());
+    assert(not class.fields[1].is_static());
     assert(class.fields[1].slot == 0);
     assert(class.instance_vars == 1);
     assert(class.static_vars.len() == 1);

@@ -190,7 +190,7 @@ fn native_hierarchy_instance_var_count(classes: []Class, class_index: usize): u1
     var index: usize = 0;
     while index < fields.len() {
         const field = &fields[index];
-        if !field.is_static() {
+        if not field.is_static() {
             count = count + 1;
         }
         index = index + 1;
@@ -294,7 +294,7 @@ fn set_instance_field_in(context: &Context, vm: &VM, classes: []Class, reference
                 slot = runtime_slot;
             }
         }
-        if !vm.heap.set_field(reference, slot, value) {
+        if not vm.heap.set_field(reference, slot, value) {
             throw InstructionError.invalid_constant;
         }
     }
@@ -752,7 +752,7 @@ fn arraycopy(context: &Context, vm: &VM, src: Reference, src_pos: i32, dest: Ref
             } else {
                 throw InstructionError.invalid_constant;
             }
-            if !vm.heap.set_element(dest, dest_start + index, value) {
+            if not vm.heap.set_element(dest, dest_start + index, value) {
                 throw InstructionError.invalid_constant;
             }
         }
@@ -767,7 +767,7 @@ fn arraycopy(context: &Context, vm: &VM, src: Reference, src_pos: i32, dest: Ref
         } else {
             throw InstructionError.invalid_constant;
         }
-        if !vm.heap.set_element(dest, dest_start + index, value) {
+        if not vm.heap.set_element(dest, dest_start + index, value) {
             throw InstructionError.invalid_constant;
         }
         index = index + 1;
@@ -795,7 +795,7 @@ fn clone_array(context: &Context, vm: &VM, receiver: Reference, class_index: usi
         } else {
             throw InstructionError.invalid_constant;
         }
-        if !vm.heap.set_element(clone, index, value) {
+        if not vm.heap.set_element(clone, index, value) {
             throw InstructionError.invalid_constant;
         }
         index = index + 1;
@@ -815,7 +815,7 @@ fn clone_object(context: &Context, vm: &VM, receiver: Reference, class_index: us
         } else {
             throw InstructionError.invalid_constant;
         }
-        if !vm.heap.set_field(clone, slot, value) {
+        if not vm.heap.set_field(clone, slot, value) {
             throw InstructionError.invalid_constant;
         }
         slot = slot + 1;
@@ -1140,7 +1140,7 @@ struct JavaLangClass {
         var classes = vm.method_area.classes[..];
         if find_class_object_index_in(classes, receiver) is class_index {
             const class = &classes[class_index];
-            if !class.is_array {
+            if not class.is_array {
                 const _cava_optional_215: ?Value = return_value(.ref_value(null_ref));
                 return _cava_optional_215;
             }
@@ -1309,7 +1309,7 @@ fn java_lang_string_builder_append(context: &Context, vm: &VM, receiver: Referen
         throw InstructionError.invalid_constant;
     }
     const combined_ref = try concat_java_string(context, vm, current_ref, value);
-    if !vm.heap.set_field(receiver, slot, .ref_value(combined_ref)) {
+    if not vm.heap.set_field(receiver, slot, .ref_value(combined_ref)) {
         throw InstructionError.invalid_constant;
     }
     const out: Value = .ref_value(Reference {
@@ -1430,7 +1430,7 @@ struct JavaLangThread {
 
     pub fn sleep(context: &Context, millis: i64): ?Value ! InstructionError {
         if context.runtime is runtime {
-            if !runtime.pause(millis) {
+            if not runtime.pause(millis) {
                 throw InstructionError.invalid_constant;
             }
             return none;
@@ -1466,7 +1466,7 @@ struct JavaLangThread {
 
     pub fn yield0(context: &Context): ?Value ! InstructionError {
         if context.runtime is runtime {
-            if !runtime.pause(0) {
+            if not runtime.pause(0) {
                 throw InstructionError.invalid_constant;
             }
         }

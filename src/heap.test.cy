@@ -124,8 +124,8 @@ test "heap updates instance fields by slot" {
     var heap = new_heap();
     const reference = heap.allocate_object(0, &class);
     assert(heap.set_field(reference, 0, .int_value(42)));
-    assert(!heap.set_field(reference, 1, .int_value(1)));
-    assert(!heap.set_field(Reference.init_null(), 0, .int_value(1)));
+    assert(not heap.set_field(reference, 1, .int_value(1)));
+    assert(not heap.set_field(Reference.init_null(), 0, .int_value(1)));
 
     if heap.get_field(reference, 0) is value {
         assert_int_value(value, 42);
@@ -174,7 +174,7 @@ test "heap rejects stale object slot references" {
         generation: reference.generation + 1,
     };
     assert(heap.has_object(reference));
-    assert(!heap.has_object(stale));
+    assert(not heap.has_object(stale));
     assert(heap.get_field(stale, 0) == none);
 }
 
@@ -184,7 +184,7 @@ test "heap allocates primitive arrays with default elements" {
 
     assert(reference.non_null());
     assert(heap.has_array(reference));
-    assert(!heap.has_object(reference));
+    assert(not heap.has_object(reference));
     if heap.array_length(reference) is length {
         assert(length == 3);
     } else {
@@ -209,8 +209,8 @@ test "heap updates array elements by index" {
     const reference = heap.allocate_array(0, "I".bytes(), 2);
 
     assert(heap.set_element(reference, 1, .int_value(42)));
-    assert(!heap.set_element(reference, 2, .int_value(1)));
-    assert(!heap.set_element(Reference.init_null(), 0, .int_value(1)));
+    assert(not heap.set_element(reference, 2, .int_value(1)));
+    assert(not heap.set_element(Reference.init_null(), 0, .int_value(1)));
 
     if heap.get_element(reference, 1) is value {
         assert_int_value(value, 42);
@@ -263,7 +263,7 @@ test "heap interns string objects by byte content" {
     const third = heap.intern_string(0, &string_class, "world".bytes());
 
     assert(first.equals(second));
-    assert(!first.equals(third));
+    assert(not first.equals(third));
     assert(heap.object_count() == 2);
     assert(heap.strings.len() == 2);
     assert(heap.strings[0].value[..] == "hello".bytes());
@@ -298,7 +298,7 @@ test "heap interns method type objects by descriptor" {
     const third = heap.intern_method_type(0, &method_type_class, "()V".bytes());
 
     assert(first.equals(second));
-    assert(!first.equals(third));
+    assert(not first.equals(third));
     assert(heap.object_count() == 2);
     assert(heap.method_types.len() == 2);
     assert(heap.method_types[0].descriptor == "(I)V");
@@ -334,8 +334,8 @@ test "heap interns method handle objects by reference kind and index" {
     const fourth = heap.intern_method_handle(0, &method_handle_class, 6, 8);
 
     assert(first.equals(second));
-    assert(!first.equals(third));
-    assert(!first.equals(fourth));
+    assert(not first.equals(third));
+    assert(not first.equals(fourth));
     assert(heap.object_count() == 3);
     assert(heap.method_handles.len() == 3);
     assert(heap.method_handles[0].reference_kind == 6);
@@ -350,7 +350,7 @@ test "heap monitors are reentrant for current native thread" {
         generation: 0,
     };
 
-    assert(!heap.monitor_held_by_current_thread(reference));
+    assert(not heap.monitor_held_by_current_thread(reference));
     assert(heap.monitor_enter(reference));
     assert(heap.monitor_held_by_current_thread(reference));
     assert(heap.monitor_enter(reference));
@@ -358,7 +358,7 @@ test "heap monitors are reentrant for current native thread" {
     assert(heap.monitor_exit(reference));
     assert(heap.monitor_held_by_current_thread(reference));
     assert(heap.monitor_exit(reference));
-    assert(!heap.monitor_held_by_current_thread(reference));
-    assert(!heap.monitor_exit(reference));
+    assert(not heap.monitor_held_by_current_thread(reference));
+    assert(not heap.monitor_exit(reference));
     heap.clear();
 }

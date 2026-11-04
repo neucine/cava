@@ -72,7 +72,7 @@ test "synchronized interpreted methods release monitors on every completion path
         frame.store(0, .ref_value(receiver));
         const completion = execute_method_frame_with_vm(&vm, 0, method_index, frame, pool[..]) catch (problem) {
             assert(method_index == 2);
-            assert(!vm.heap.monitor_held_by_current_thread(receiver));
+            assert(not vm.heap.monitor_held_by_current_thread(receiver));
             method_index = method_index + 1;
             continue;
         };
@@ -90,7 +90,7 @@ test "synchronized interpreted methods release monitors on every completion path
                 .return_value => unreachable;
             }
         }
-        assert(!vm.heap.monitor_held_by_current_thread(receiver));
+        assert(not vm.heap.monitor_held_by_current_thread(receiver));
         method_index = method_index + 1;
     }
     assert(vm.heap.monitor_enter(receiver));
@@ -104,7 +104,7 @@ test "synchronized interpreted methods release monitors on every completion path
     };
     assert(vm.heap.monitor_held_by_current_thread(receiver));
     assert(vm.heap.monitor_exit(receiver));
-    assert(!vm.heap.monitor_held_by_current_thread(receiver));
+    assert(not vm.heap.monitor_held_by_current_thread(receiver));
     vm.destroy();
 }
 
@@ -143,11 +143,11 @@ test "synchronized native methods use receiver or declaring class mirror and rel
         } else {
             assert(false);
         }
-        assert(!vm.heap.monitor_held_by_current_thread(expected));
+        assert(not vm.heap.monitor_held_by_current_thread(expected));
         method_index = method_index + 1;
     }
     const unexpected = execute_native_method(&context, &vm, 0, 5, receiver, []) catch (problem) {
-        assert(!vm.heap.monitor_held_by_current_thread(receiver));
+        assert(not vm.heap.monitor_held_by_current_thread(receiver));
         vm.destroy();
         return;
     };

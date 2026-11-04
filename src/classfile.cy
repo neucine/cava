@@ -26,7 +26,7 @@ pub struct ByteReader {
     }
 
     pub fn read_u1(self: &ByteReader): u8 ! ClassfileError {
-        if !self.can_read(1) {
+        if not self.can_read(1) {
             throw ClassfileError.unexpected_eof;
         }
         const value = self.data[self.offset];
@@ -54,7 +54,7 @@ pub struct ByteReader {
     }
 
     pub fn skip(self: &ByteReader, count: usize): void ! ClassfileError {
-        if !self.can_read(count) {
+        if not self.can_read(count) {
             throw ClassfileError.unexpected_eof;
         }
         self.offset = self.offset + count;
@@ -62,7 +62,7 @@ pub struct ByteReader {
     }
 
     pub fn read_bytes(self: &ByteReader, count: usize): [:]u8 ! ClassfileError {
-        if !self.can_read(count) {
+        if not self.can_read(count) {
             throw ClassfileError.unexpected_eof;
         }
         const start = self.offset;
@@ -420,7 +420,7 @@ pub struct ClassFile {
     }
 
     pub fn utf8(self: &const ClassFile, index: u16): string ! ClassfileError {
-        if !self.valid_constant_index(index) {
+        if not self.valid_constant_index(index) {
             throw ClassfileError.invalid_constant_index;
         }
 
@@ -431,7 +431,7 @@ pub struct ClassFile {
     }
 
     pub fn class_name(self: &const ClassFile, index: u16): string ! ClassfileError {
-        if !self.valid_constant_index(index) {
+        if not self.valid_constant_index(index) {
             throw ClassfileError.invalid_constant_index;
         }
 
@@ -442,7 +442,7 @@ pub struct ClassFile {
     }
 
     pub fn name_and_type(self: &const ClassFile, index: u16): ResolvedNameAndType ! ClassfileError {
-        if !self.valid_constant_index(index) {
+        if not self.valid_constant_index(index) {
             throw ClassfileError.invalid_constant_index;
         }
 
@@ -456,7 +456,7 @@ pub struct ClassFile {
     }
 
     pub fn member_ref(self: &const ClassFile, index: u16): ResolvedMemberRef ! ClassfileError {
-        if !self.valid_constant_index(index) {
+        if not self.valid_constant_index(index) {
             throw ClassfileError.invalid_constant_index;
         }
 
@@ -467,7 +467,7 @@ pub struct ClassFile {
             _ => throw ClassfileError.invalid_constant_kind;
         };
 
-        if !self.valid_constant_index(raw.name_and_type_index) {
+        if not self.valid_constant_index(raw.name_and_type_index) {
             throw ClassfileError.invalid_constant_index;
         }
 

@@ -46,21 +46,21 @@ pub struct VM {
             const chars_reference = self.heap.allocate_array(0, "C".bytes(), chars.len());
             var char_index: usize = 0;
             while char_index < chars.len() {
-                if !self.heap.set_element(chars_reference, char_index, .char_value(chars[char_index])) {
+                if not self.heap.set_element(chars_reference, char_index, .char_value(chars[char_index])) {
                     throw InstructionError.invalid_constant;
                 }
                 char_index = char_index + 1;
             }
             var fields = string_class.fields[..];
             const field = &fields[value_field_index as usize];
-            if !self.heap.set_field(reference, field.slot, .ref_value(chars_reference)) {
+            if not self.heap.set_field(reference, field.slot, .ref_value(chars_reference)) {
                 throw InstructionError.invalid_constant;
             }
         }
         if string_class.field_index("coder", "B", false) is coder_field_index {
             var fields = string_class.fields[..];
             const field = &fields[coder_field_index as usize];
-            if !self.heap.set_field(reference, field.slot, .byte_value(0)) {
+            if not self.heap.set_field(reference, field.slot, .byte_value(0)) {
                 throw InstructionError.invalid_constant;
             }
         }

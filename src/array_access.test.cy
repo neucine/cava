@@ -34,9 +34,9 @@ test "parallel array access rejects stale and out of bounds references" {
     };
     assert(runtime.arrays.get(stale, 0) == none);
     assert(runtime.arrays.length(stale) == none);
-    assert(!runtime.arrays.set(stale, 0, .int_value(9)));
+    assert(not runtime.arrays.set(stale, 0, .int_value(9)));
     assert(runtime.arrays.get(wrong_kind, 0) == none);
     assert(runtime.arrays.get(reference, 2) == none);
-    assert(!runtime.arrays.set(reference, 2, .int_value(9)));
+    assert(not runtime.arrays.set(reference, 2, .int_value(9)));
     runtime.finish();
 }

@@ -164,7 +164,7 @@ test "native Object.clone copies instance fields" {
     if result is value {
         switch value {
             .ref_value(clone) => {
-                assert(!clone.equals(original));
+                assert(not clone.equals(original));
                 if vm.heap.get_field(clone, 0) is cloned_value {
                     switch cloned_value {
                         .int_value(actual) => {

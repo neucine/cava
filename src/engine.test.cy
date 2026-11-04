@@ -72,7 +72,7 @@ test "thread pushes and pops frames" {
     assert(thread.id == 7);
     assert(thread.status == ThreadStatus.started);
     assert(thread.depth() == 0);
-    assert(!thread.has_active());
+    assert(not thread.has_active());
 
     assert(thread.push_frame(new_frame(0, 1, 1, 1)));
     assert(thread.push_frame(new_frame(0, 2, 1, 1)));

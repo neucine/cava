@@ -364,7 +364,7 @@ fn find_instance_method_index_by_constants(class: &Class, context: &Context, nam
         const method = &class.methods[index];
         const name_matches = try constant_utf8_equals(context, name_index, method.name);
         const descriptor_matches = try constant_utf8_equals(context, descriptor_index, method.descriptor);
-        if !method.is_static() and name_matches and descriptor_matches {
+        if not method.is_static() and name_matches and descriptor_matches {
             return index;
         }
         index = index + 1;
@@ -1237,7 +1237,7 @@ fn pop(context: &Context): void ! InstructionError {
 
 fn pop2(context: &Context): void ! InstructionError {
     const first = context.frame.pop();
-    if !is_category2(first) {
+    if not is_category2(first) {
         const second = context.frame.pop();
         const ignored = second;
     }
@@ -2031,7 +2031,7 @@ fn if_acmpeq(context: &Context): void ! InstructionError {
 fn if_acmpne(context: &Context): void ! InstructionError {
     const value2 = expect_ref(context.frame.pop());
     const value1 = expect_ref(context.frame.pop());
-    branch(context, !value1.equals(value2));
+    branch(context, not value1.equals(value2));
     return;
 }
 
@@ -2753,7 +2753,7 @@ fn new_(context: &Context, vm: &VM): void ! InstructionError {
 
 fn getstatic(context: &Context, vm: &VM): void ! InstructionError {
     const field = try resolve_field(context, vm, context.read_u2());
-    if !field.is_static() {
+    if not field.is_static() {
         throw InstructionError.invalid_constant;
     }
     const class_index = try vm.resolve_class_index(field.class_name.clone());
@@ -2774,7 +2774,7 @@ fn initialize_static_class(context: &Context, vm: &VM, class_index: usize): void
     if context.runtime is runtime {
         var decision = runtime.initializers.begin(class_index);
         while decision == InitializationDecision.waiting {
-            if !runtime.pause(1) {
+            if not runtime.pause(1) {
                 throw InstructionError.invalid_constant;
             }
             decision = runtime.initializers.begin(class_index);
@@ -2886,7 +2886,7 @@ fn initialize_vm_static_fields(context: &Context, vm: &VM, vm_index: usize): voi
 
 fn putstatic(context: &Context, vm: &VM): void ! InstructionError {
     const field = try resolve_field(context, vm, context.read_u2());
-    if !field.is_static() {
+    if not field.is_static() {
         throw InstructionError.invalid_constant;
     }
     const class_index = try vm.resolve_class_index(field.class_name.clone());
@@ -2955,7 +2955,7 @@ fn athrow(context: &Context, vm: &VM): void ! InstructionError {
     if reference.is_null() {
         assert(false);
     }
-    if !(try dispatch_exception(context, vm, reference)) {
+    if not (try dispatch_exception(context, vm, reference)) {
         context.frame.throw_exception(reference);
     }
     return;
@@ -3065,7 +3065,7 @@ fn monitorenter(context: &Context, vm: &VM): void ! InstructionError {
 
 fn monitorexit(context: &Context, vm: &VM): void ! InstructionError {
     const reference = expect_ref(context.frame.pop());
-    if !vm.heap.monitor_exit(reference) {
+    if not vm.heap.monitor_exit(reference) {
         throw InstructionError.invalid_constant;
     }
     return;
@@ -3082,7 +3082,7 @@ fn allocate_multi_array(context: &Context, vm: &VM, descriptor: string, counts: 
         var index: usize = 0;
         while index < count as usize {
             const nested = allocate_multi_array(context, vm, component_descriptor, counts, depth + 1);
-            if !vm.heap.set_element(reference, index, .ref_value(nested)) {
+            if not vm.heap.set_element(reference, index, .ref_value(nested)) {
                 assert(false);
             }
             index = index + 1;
@@ -5023,7 +5023,7 @@ pub fn finish_instruction(context: &Context, pc: u32, length: u32): void {
 pub fn execute_array_next(context: &Context, class_name: string, method_name: string): bool ! InstructionError {
     const pc = context.frame.pc;
     const opcode = context.code[pc as usize];
-    if !((opcode >= 46 and opcode <= 53) or (opcode >= 79 and opcode <= 86) or opcode == 190) {
+    if not ((opcode >= 46 and opcode <= 53) or (opcode >= 79 and opcode <= 86) or opcode == 190) {
         return false;
     }
     if context.runtime is runtime {

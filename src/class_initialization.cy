@@ -72,7 +72,7 @@ pub struct ClassInitializers {
             index: index,
             owner: thread.current_id(),
             complete: true,
-            failed: !succeeded
+            failed: not succeeded
         };
         assert(self.storage.with<ClassInitialization>(request, fn (entries: &List<ClassInitialization>, actual: ClassInitialization): void {
             var index: usize = 0;

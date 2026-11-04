@@ -264,7 +264,7 @@ pub fn apply_method_result(context: &Context, vm: &VM, result: FrameResult): voi
             }
         }
         .exception(reference) => {
-            if !(try dispatch_exception(context, vm, reference)) {
+            if not (try dispatch_exception(context, vm, reference)) {
                 context.frame.throw_exception(reference);
             }
         }
@@ -283,10 +283,10 @@ fn execute_shared_step(vm: &VM, context: &Context): ?InstructionError {
 fn execute_parallel_context(context: &Context, runtime: &const Runtime, class_name: string, method_name: string): FrameResult ! InstructionError {
     while context.frame.pc < context.code.len() as u32 {
         var handled = try execute_frame_next(context, class_name, method_name);
-        if !handled {
+        if not handled {
             handled = try execute_array_next(context, class_name, method_name);
         }
-        if !handled {
+        if not handled {
             const step = runtime.state.with_result<&Context, ?InstructionError>(context, execute_shared_step) catch (status) {
                 throw InstructionError.invalid_constant;
             };
@@ -305,7 +305,7 @@ fn execute_method_frame_with_context(runtime: ?Runtime, vm: &VM, class_index: us
     var active_frame = frame;
     const method = &vm.method_area.classes[class_index].methods[method_index];
     var receiver: ?Reference = none;
-    if method.is_synchronized() and !method.is_static() and active_frame.local_vars.len() > 0 {
+    if method.is_synchronized() and not method.is_static() and active_frame.local_vars.len() > 0 {
         receiver = expect_ref_for_engine(active_frame.load(0));
     }
     const monitor = try enter_method_monitor(runtime, vm, class_index, method_index, receiver);

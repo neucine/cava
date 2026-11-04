@@ -181,7 +181,7 @@ fn class_instance_var_count(classes: []Class, class_index: usize): u16 {
     var index: usize = 0;
     while index < class.fields.len() {
         const field = &class.fields[index];
-        if !field.is_static() {
+        if not field.is_static() {
             count = count + 1;
         }
         index = index + 1;
@@ -1069,7 +1069,7 @@ fn code_info_from_attribute(classfile: &ClassFile, name_index: u16, raw: []const
     const name = try classfile.utf8(name_index);
     const is_code = name == "Code";
     drop name;
-    if !is_code {
+    if not is_code {
         const out = empty_code_info();
         return out;
     }
@@ -1205,7 +1205,7 @@ fn instance_var_count(fields: &List<Field>): u16 {
     var index: usize = 0;
     while index < fields.len() {
         const field = &fields[index];
-        if !field.is_static() {
+        if not field.is_static() {
             count = count + 1;
         }
         index = index + 1;
