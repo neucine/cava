@@ -2,7 +2,6 @@ import { Constant } from .classfile;
 import {
     byte,
     short,
-    char,
     int,
     long,
     float,

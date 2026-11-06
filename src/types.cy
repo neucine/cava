@@ -2,7 +2,7 @@ import { Constant } from .classfile;
 
 pub type byte = i8;
 pub type short = i16;
-pub type char = u16;
+pub type char_ = u16;
 pub type int = i32;
 pub type long = i64;
 pub type float = f32;
@@ -51,7 +51,7 @@ pub struct Reference {
 pub union Value {
     byte_value: byte;
     short_value: short;
-    char_value: char;
+    char_value: char_;
     int_value: int;
     long_value: long;
     float_value: float;
