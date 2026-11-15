@@ -47,22 +47,15 @@ If Zig Zava supports it, Cava should support it.
 
 If Zig Zava panics, leaves it TODO, or does not support it, Cava may do the same until parity is reached.
 
-If Cyna has a language, runtime, library, or tooling limitation that prevents a clean port, stop at the smallest reproducible case and record it in Cyna's `docs/LANGUAGE_GAPS.md`. Do not create a Cava-local Cyna gap log.
+If Cyna has a language, runtime, library, or tooling limitation that prevents a clean port, stop at the smallest reproducible case and record it in Cyna's gaps.
 
 ## Documentation
 
 - [Scope](docs/scope.md)
-- [Porting Plan](docs/porting-plan.md)
-- [Cyna Gap Policy](docs/cyna-gap-policy.md)
-- Historical Cyna findings are archived in `cyna-arch/docs/archive/CAVA_GAP_LOG_2026-10-30.md`.
 
 ## Testing
 
-Cava requires Cyna 0.4.1 with compiler fixes through commit
-`77a47fd1` on
-`neucine/cyna` `master`. Put that compiler's
-`zig-out/bin` on `PATH` before building or testing Cava. The initial 0.4.0
-and 0.4.1 releases lack fixes needed by this migration.
+Cava requires Cyna 0.5.3
 
 Cava tests live beside their production modules as `src/*.test.cy` files.
 Each test file explicitly imports its sibling module and is compiled as an
