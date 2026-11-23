@@ -25,6 +25,7 @@ import { new_vm } from .vm;
 import { execute_native_method } from .native;
 import {
     Class,
+    ExceptionHandler,
     Field,
     InstructionError,
     Method,
