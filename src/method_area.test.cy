@@ -25,7 +25,7 @@ import {
     null_ref
 } from .types;
 import { FsError, read_file } from std.fs;
-import { index_of } from std.mem;
+import { index_of } from std.slice;
 import {
     MethodAreaError,
     method_area_error_from_fs,
@@ -117,8 +117,8 @@ test "method area parses array class descriptor metadata" {
 
 test "symbol pool deduplicates byte names" {
     var pool = new_symbol_pool();
-    pool.add("abc".bytes());
-    pool.add("abc".bytes());
+    pool.add("abc");
+    pool.add("abc");
     assert(pool.contains("abc".bytes()));
     assert(not pool.contains("xyz".bytes()));
     assert(pool.symbols.len() == 1);

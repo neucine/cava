@@ -2,6 +2,7 @@ pub enum ClassfileError: i32 {
     unexpected_eof = 0,
     invalid_magic,
     invalid_constant_tag,
+    invalid_utf8,
     invalid_constant_index,
     invalid_constant_kind,
 }
@@ -248,12 +249,103 @@ fn read_wide(reader: &ByteReader): ConstantWide ! ClassfileError {
     };
 }
 
+pub fn decode_modified_utf8(source: []const u8): string ! ClassfileError {
+    var units: List<u16> = [];
+    var index: usize = 0;
+    while index < source.len() {
+        const first = source[index];
+        if first == 0 {
+            throw ClassfileError.invalid_utf8;
+        }
+        if first < 0x80 {
+            units.push(first as u16);
+            index = index + 1;
+            continue;
+        }
+        if first >= 0xC0 and first < 0xE0 {
+            if index + 1 >= source.len() {
+                throw ClassfileError.invalid_utf8;
+            }
+            const second = source[index + 1];
+            if second < 0x80 or second >= 0xC0 {
+                throw ClassfileError.invalid_utf8;
+            }
+            const code = ((first as u32) & 0x1F) << 6 | ((second as u32) & 0x3F);
+            if code < 0x80 and code != 0 {
+                throw ClassfileError.invalid_utf8;
+            }
+            units.push(code as u16);
+            index = index + 2;
+            continue;
+        }
+        if first >= 0xE0 and first < 0xF0 {
+            if index + 2 >= source.len() {
+                throw ClassfileError.invalid_utf8;
+            }
+            const second = source[index + 1];
+            const third = source[index + 2];
+            if second < 0x80 or second >= 0xC0 or third < 0x80 or third >= 0xC0 {
+                throw ClassfileError.invalid_utf8;
+            }
+            const code = ((first as u32) & 0x0F) << 12 | ((second as u32) & 0x3F) << 6 | ((third as u32) & 0x3F);
+            if code < 0x800 {
+                throw ClassfileError.invalid_utf8;
+            }
+            units.push(code as u16);
+            index = index + 3;
+            continue;
+        }
+        throw ClassfileError.invalid_utf8;
+    }
+
+    var out: List<u8> = [];
+    var unit_index: usize = 0;
+    while unit_index < units.len() {
+        const unit = units[unit_index];
+        if unit >= 0xD800 and unit <= 0xDBFF {
+            if unit_index + 1 >= units.len() {
+                throw ClassfileError.invalid_utf8;
+            }
+            const low = units[unit_index + 1];
+            if low < 0xDC00 or low > 0xDFFF {
+                throw ClassfileError.invalid_utf8;
+            }
+            const code = 0x10000 + (((unit as u32) - 0xD800) << 10) + ((low as u32) - 0xDC00);
+            out.push(0xF0 | ((code >> 18) & 0x07));
+            out.push(0x80 | ((code >> 12) & 0x3F));
+            out.push(0x80 | ((code >> 6) & 0x3F));
+            out.push(0x80 | (code & 0x3F));
+            unit_index = unit_index + 2;
+            continue;
+        }
+        if unit >= 0xDC00 and unit <= 0xDFFF {
+            throw ClassfileError.invalid_utf8;
+        }
+        if unit < 0x80 {
+            out.push(unit as u8);
+        } else if unit < 0x800 {
+            out.push(0xC0 | ((unit as u32) >> 6));
+            out.push(0x80 | ((unit as u32) & 0x3F));
+        } else {
+            out.push(0xE0 | ((unit as u32) >> 12));
+            out.push(0x80 | (((unit as u32) >> 6) & 0x3F));
+            out.push(0x80 | ((unit as u32) & 0x3F));
+        }
+        unit_index = unit_index + 1;
+    }
+
+    return string.from(out[..]) catch (problem) {
+        const ignored = problem;
+        throw ClassfileError.invalid_utf8;
+    };
+}
+
 fn read_constant_payload(reader: &ByteReader, tag: ConstantTag): Constant ! ClassfileError {
     return switch tag {
         .utf8 => {
             const length = try reader.read_u2();
             const bytes = try reader.read_bytes(length as usize);
-            const value = string.from(bytes[..]);
+            const value = try decode_modified_utf8(bytes[..]);
             yield .utf8(value);
         }
         .integer => .integer(try reader.read_u4());

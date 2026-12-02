@@ -1,7 +1,7 @@
 import { AttributeInfo, ByteReader, ClassFile, ClassfileError, Constant, ConstantMemberRef, ConstantNameAndType, MemberInfo, new_classfile, parse_classfile } from .classfile;
 import { Class, ExceptionHandler, Field, Method, Reference, Value, byte_buffer, class_access_flags, default_value, field_access_flags, method_access_flags, null_ref } from .types;
-import { FsError, read_file } from std.fs;
-import { index_of } from std.mem;
+import { FsError, read_bytes } from std.fs;
+import { index_of } from std.slice;
 
 pub enum MethodAreaError: i32 {
     classfile = 0,
@@ -42,12 +42,11 @@ pub struct SymbolPool {
         return false;
     }
 
-    pub fn add(self: &SymbolPool, value: []const u8): void {
-        if self.contains(value) {
+    pub fn add(self: &SymbolPool, value: string): void {
+        if self.contains(value.bytes()) {
             return;
         }
-        const symbol = string.from(value);
-        self.symbols.push(symbol);
+        self.symbols.push(value.clone());
     }
 }
 
@@ -247,7 +246,7 @@ fn project_root_from_example_class_path(path: string): ?string {
     const path_bytes = path.bytes();
     const segment = "/examples/classes/".bytes();
     if index_of(path_bytes, segment) is index {
-        return string.from(path_bytes[0..index]);
+        return path.slice(0, index);
     }
     return none;
 }
@@ -410,7 +409,7 @@ pub struct MethodArea {
             return existing;
         }
 
-        self.symbols.add(name_bytes);
+        self.symbols.add(name.clone());
         var class = derive_array_class(name);
         drop name;
         self.classes.push(class.clone());
@@ -425,7 +424,7 @@ pub struct MethodArea {
             return existing;
         }
 
-        self.symbols.add(name.bytes());
+        self.symbols.add(name.clone());
         drop name;
         var class = try derive_class(classfile);
         class.constant_pool = classfile.clone_constant_pool();
@@ -435,25 +434,26 @@ pub struct MethodArea {
     }
 
     pub fn load_class_from_bytes(self: &MethodArea, data: []const u8): usize ! ClassfileError {
-        return self.load_class_from_source(string.from(data));
-    }
-
-    pub fn load_class_from_source(self: &MethodArea, source: string): usize ! ClassfileError {
         var classfile = new_classfile();
-        const source_copy = source;
-        try parse_classfile(source_copy.bytes(), &classfile);
-        drop source_copy;
+        try parse_classfile(data, &classfile);
         const name = try classfile.class_name(classfile.this_class);
         if self.find_class_index(name.clone()) is existing {
-            return duplicate_loaded_class(existing, source, classfile, name);
+            return existing;
         }
 
-        self.symbols.add(name.bytes());
+        self.symbols.add(name.clone());
         drop name;
         var class = try derive_class(&classfile);
         class.constant_pool = classfile.clone_constant_pool();
         self.classes.push(class);
-        const index = self.classes.len() - 1;
+        return self.classes.len() - 1;
+    }
+
+    pub fn load_class_from_source(self: &MethodArea, source: string): usize ! ClassfileError {
+        const index = self.load_class_from_bytes(source.bytes()) catch (err) {
+            drop source;
+            throw err;
+        };
         drop source;
         return index;
     }
@@ -464,10 +464,10 @@ pub struct MethodArea {
         }
 
         var path = class_file_path(root, class_name);
-        const source = read_file(path) catch (err) {
+        const source = read_bytes(path) catch (err) {
             throw method_area_error_from_fs(err);
         };
-        const index = self.load_class_from_source(source) catch (err) {
+        const index = self.load_class_from_bytes(source[..]) catch (err) {
             throw MethodAreaError.classfile;
         };
         self.load_super_classes(root, index);
@@ -478,10 +478,10 @@ pub struct MethodArea {
 
     pub fn load_class_file(self: &MethodArea, path: string): usize ! MethodAreaError {
         self.update_roots_from_class_path(path);
-        const source = read_file(path) catch (err) {
+        const source = read_bytes(path) catch (err) {
             throw method_area_error_from_fs(err);
         };
-        const index = self.load_class_from_source(source) catch (err) {
+        const index = self.load_class_from_bytes(source[..]) catch (err) {
             throw MethodAreaError.classfile;
         };
         self.load_super_classes(self.jdk_class_root.clone(), index);
@@ -566,11 +566,11 @@ pub struct MethodArea {
                                 const name_bytes = name.bytes();
                                 if name_bytes.len() > 0 {
                                     if name_bytes[0] == '[' {
-                                        const ignored_array = self.define_array_class(string.from(name_bytes));
+                                        const ignored_array = self.define_array_class(name.clone());
                                     } else {
                                         const array_name = array_descriptor_from_class_name(name.clone());
                                         const ignored_array = self.define_array_class(array_name);
-                                        const class_name = string.from(name_bytes);
+                                        const class_name = name.clone();
                                         const loaded = self.load_class_from_path_optional(root, class_name);
                                         drop class_name;
                                         if loaded is loaded_index {
@@ -609,7 +609,7 @@ pub struct MethodArea {
                                 const name_bytes = name.bytes();
                                 if name_bytes.len() > 0 {
                                     if name_bytes[0] == '[' {
-                                        const ignored_array = self.define_array_class(string.from(name_bytes));
+                                        const ignored_array = self.define_array_class(name.clone());
                                     } else {
                                         const array_name = array_descriptor_from_class_name(name.clone());
                                         const ignored_array = self.define_array_class(array_name);
@@ -645,17 +645,18 @@ pub struct MethodArea {
         }
         while descriptors.len() > 0 {
             var descriptor = descriptors.pop();
-            self.define_descriptor_array_references(descriptor.bytes());
+            self.define_descriptor_array_references(descriptor);
         }
     }
 
-    fn define_descriptor_array_references(self: &MethodArea, descriptor: []const u8): void {
+    fn define_descriptor_array_references(self: &MethodArea, descriptor: string): void {
+        const descriptor_bytes = descriptor.bytes();
         var index: usize = 0;
-        while index < descriptor.len() {
-            if descriptor[index] == '[' {
-                const end = descriptor_array_end(descriptor, index);
+        while index < descriptor_bytes.len() {
+            if descriptor_bytes[index] == '[' {
+                const end = descriptor_array_end(descriptor_bytes, index);
                 if end > index {
-                    const array_name = string.from(descriptor[index..end]);
+                    const array_name = descriptor.slice(index, end);
                     const ignored_array = self.define_array_class(array_name);
                 }
                 index = end;
@@ -671,10 +672,6 @@ pub struct MethodArea {
         return self.classes.len() - 1;
     }
 
-}
-
-fn duplicate_loaded_class(existing: usize, source: string, classfile: ClassFile, name: string): usize ! ClassfileError {
-    return existing;
 }
 
 pub fn new_method_area(): MethodArea {
@@ -947,34 +944,34 @@ pub fn method_return_descriptor(descriptor: string): string {
     var index: usize = 0;
     while index < bytes.len() {
         if bytes[index] == ')' {
-            return string.from(bytes[index + 1..bytes.len()]);
+            return descriptor.slice(index + 1, bytes.len());
         }
         index = index + 1;
     }
-    return string.from(bytes[0..0]);
+    return "";
 }
 
 pub fn array_component_type(name: string): string {
     const bytes = name.bytes();
     if bytes.len() == 0 or bytes[0] != '[' {
-        return string.from(bytes[0..0]);
+        return "";
     }
-    return string.from(bytes[1..bytes.len()]);
+    return name.slice(1, bytes.len());
 }
 
 pub fn array_element_type(name: string): string {
     const bytes = name.bytes();
     if bytes.len() == 0 or bytes[0] != '[' {
-        return string.from(bytes[0..0]);
+        return "";
     }
     var index: usize = 0;
     while index < bytes.len() {
         if bytes[index] != '[' {
-            return string.from(bytes[index..bytes.len()]);
+            return name.slice(index, bytes.len());
         }
         index = index + 1;
     }
-    return string.from(bytes[0..0]);
+    return "";
 }
 
 pub fn array_dimensions(name: string): u32 {
@@ -998,13 +995,12 @@ fn class_descriptor_from_name(name: string): string {
 }
 
 pub fn derive_array_class(name: string): Class {
-    const name_bytes = name.bytes();
     var fields: List<Field> = [];
     var methods: List<Method> = [];
     var static_vars: List<Value> = [];
     return Class {
-        name: string.from(name_bytes),
-        descriptor: string.from(name_bytes),
+        name: name.clone(),
+        descriptor: name.clone(),
         access_flags: class_access_flags(0x0001),
         super_class: "java/lang/Object",
         interfaces: ["java/io/Serializable", "java/lang/Cloneable"],

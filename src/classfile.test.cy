@@ -6,6 +6,7 @@ import {
     constant_tag_slot_width,
     fixed_constant_payload_len,
     byte_buffer,
+    decode_modified_utf8,
     ConstantMemberRef,
     ConstantNameAndType,
     ConstantMethodHandle,
@@ -127,6 +128,42 @@ test "constant pool tags decode raw JVM tags" {
     }
 
     assert(fixed_constant_payload_len(ConstantTag.utf8) == none);
+}
+
+test "modified utf8 decodes nulls and surrogate pairs" {
+    var data: [:]u8 = [
+        0x41,
+        0xC0, 0x80,
+        0xED, 0xA0, 0xBD,
+        0xED, 0xB8, 0x80,
+    ];
+    const decoded = decode_modified_utf8(data[..]) catch (problem) {
+        assert(false);
+        return;
+    };
+    var expected: [:]u8 = [0x41, 0, 0xF0, 0x9F, 0x98, 0x80];
+    assert(decoded.bytes() == expected[..]);
+}
+
+test "modified utf8 rejects unpaired surrogates" {
+    var high: [:]u8 = [0xED, 0xA0, 0xBD];
+    var low: [:]u8 = [0xED, 0xB8, 0x80];
+    if true {
+        const decoded = decode_modified_utf8(high[..]) catch (problem) {
+            const ignored = problem;
+            return;
+        };
+        const ignored = decoded;
+        assert(false);
+    }
+    if true {
+        const decoded = decode_modified_utf8(low[..]) catch (problem) {
+            const ignored = problem;
+            return;
+        };
+        const ignored = decoded;
+        assert(false);
+    }
 }
 
 test "constant reader parses utf8 class and member refs" {

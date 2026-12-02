@@ -5,7 +5,8 @@ import { new_frame } from .engine;
 import { VM } from .vm;
 import { new_vm } from .vm;
 import { Class, Field, InstructionError, Method, MethodAccessFlags, Reference, ReferenceKind, Value, byte_buffer, class_access_flags, field_access_flags, java_utf16_units_from_utf8, null_ref, raw_class_access, raw_field_access, raw_method_access } from .types;
-import { monotonic_ns, now_ns, ns_to_ms, sleep_ms } from std.time;
+import std.time;
+import { Duration, WallTime, monotonic_ns } from std.time;
 import std.thread;
 import { Runtime } from .runtime;
 import { enter_method_monitor, exit_method_monitor } from .method_monitor;
@@ -517,7 +518,10 @@ fn descriptor_class_object(context: &Context, vm: &VM, descriptor: []const u8): 
         var classes = vm.method_area.classes[..];
         return vm.heap.allocate_object(class_class_index, &classes[class_class_index]);
     }
-    const descriptor_text = string.from(descriptor);
+    const descriptor_text = string.from(descriptor) catch (problem) {
+        const ignored = problem;
+        throw InstructionError.invalid_constant;
+    };
     var classes = vm.method_area.classes[..];
     var index: usize = 0;
     while index < classes.len() {
@@ -529,7 +533,10 @@ fn descriptor_class_object(context: &Context, vm: &VM, descriptor: []const u8): 
     }
     drop descriptor_text;
     if descriptor.len() > 2 and descriptor[0] == 'L' {
-        const name = string.from(descriptor[1..descriptor.len() - 1]);
+        const name = string.from(descriptor[1..descriptor.len() - 1]) catch (problem) {
+            const ignored = problem;
+            throw InstructionError.invalid_constant;
+        };
         const found = find_or_load_native_class_index(context, vm, name) catch (problem) {
             throw InstructionError.invalid_constant;
         };
@@ -650,7 +657,11 @@ fn class_name_from_java_name(name: []const u8): string {
         }
         index = index + 1;
     }
-    const out = string.from(bytes[..]);
+    const out = string.from(bytes[..]) catch (problem) {
+        const ignored = problem;
+        panic("Java class name conversion produced invalid UTF-8");
+        return "";
+    };
     return out;
 }
 
@@ -675,7 +686,11 @@ fn print_java_string(context: &Context, vm: &VM, reference: Reference): void {
     var value_option = vm.heap.string_bytes(reference);
     if take value_option is value {
         const bytes = value.value.clone();
-        const text = string.from(bytes[..]);
+        const text = string.from(bytes[..]) catch (problem) {
+            const ignored = problem;
+            panic("Java print produced invalid UTF-8");
+            return;
+        };
         println(text);
         return;
     }
@@ -854,15 +869,18 @@ struct JavaLangSystem {
     }
 
     pub fn currentTimeMillis(context: &Context): ?Value ! InstructionError {
-        const ns = now_ns() catch (problem) {
+        const now = WallTime.now() catch (problem) {
+            const ignored = problem;
             throw InstructionError.invalid_constant;
         };
-        const _cava_optional_240: ?Value = return_value(.long_value(ns_to_ms(ns)));
+        const millis = now.unix_seconds() * 1000 + (now.unix_nanoseconds() as i64) / 1000000;
+        const _cava_optional_240: ?Value = return_value(.long_value(millis));
         return _cava_optional_240;
     }
 
     pub fn nanoTime(context: &Context): ?Value ! InstructionError {
         const ns = monotonic_ns() catch (problem) {
+            const ignored = problem;
             throw InstructionError.invalid_constant;
         };
         const _cava_optional_239: ?Value = return_value(.long_value(ns));
@@ -1146,7 +1164,7 @@ struct JavaLangClass {
             }
             const component = class.component_type.bytes();
             if component.len() > 2 and component[0] == 'L' {
-                const name = string.from(component[1..component.len() - 1]);
+                const name = class.component_type.slice(1, class.component_type.len() - 1);
                 if find_or_load_native_class_index_optional(context, vm, name) is component_index {
                     const reference = try ensure_class_object(context, vm, component_index);
                     const _cava_optional_214: ?Value = return_value(.ref_value(reference));
@@ -1154,7 +1172,7 @@ struct JavaLangClass {
                 }
             }
             if component.len() > 0 and component[0] == '[' {
-                const name = string.from(component);
+                const name = class.component_type.clone();
                 if find_or_load_native_class_index_optional(context, vm, name) is component_index {
                     const reference = try ensure_class_object(context, vm, component_index);
                     const _cava_optional_213: ?Value = return_value(.ref_value(reference));
@@ -1436,7 +1454,12 @@ struct JavaLangThread {
             return none;
         }
         if millis > 0 {
-            sleep_ms(millis) catch (problem) {
+            const delay = Duration.milliseconds(millis) catch (problem) {
+                const ignored = problem;
+                throw InstructionError.invalid_constant;
+            };
+            time.sleep(delay) catch (problem) {
+                const ignored = problem;
                 throw InstructionError.invalid_constant;
             };
         }

@@ -2,7 +2,8 @@ import { Class, Field, Method, Reference, ReferenceKind, Value, byte_buffer, cla
 import std.sync;
 import { ConcurrentSlotMap, Mutex, SyncStatus } from std.sync;
 import { ThreadId, current_id } from std.thread;
-import { sleep_ms } from std.time;
+import std.time;
+import { Duration } from std.time;
 
 pub struct Object {
     pub class_index: usize;
@@ -275,20 +276,20 @@ pub struct Heap {
         return self.intern_string_buffer(class_index, class, bytes);
     }
 
-    pub fn intern_method_type(self: &Heap, class_index: usize, class: &Class, descriptor: []const u8): Reference {
+    pub fn intern_method_type(self: &Heap, class_index: usize, class: &Class, descriptor: string): Reference {
         var index: usize = 0;
         while index < self.method_types.len() {
             const method_type = &self.method_types[index];
-            if method_type.descriptor.bytes() == descriptor {
+            if method_type.descriptor.bytes() == descriptor.bytes() {
+                drop descriptor;
                 return method_type.reference;
             }
             index = index + 1;
         }
 
         const reference = self.allocate_object(class_index, class);
-        const needle = string.from(descriptor);
         self.method_types.push(InternedMethodType {
-            descriptor: needle,
+            descriptor: descriptor,
             reference: reference,
         });
         return reference;
@@ -630,7 +631,12 @@ pub struct Heap {
                 return false;
             }
             if not acquired {
-                sleep_ms(1) catch (problem) {
+                const delay = Duration.milliseconds(1) catch (problem) {
+                    const ignored = problem;
+                    return false;
+                };
+                time.sleep(delay) catch (problem) {
+                    const ignored = problem;
                     return false;
                 };
             }

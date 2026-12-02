@@ -22,7 +22,8 @@ import {
     raw_field_access,
     raw_method_access
 } from .types;
-import { monotonic_ns, now_ns, ns_to_ms, sleep_ms } from std.time;
+import std.time;
+import { Duration } from std.time;
 import std.thread;
 import { Runtime } from .runtime;
 import {

@@ -169,7 +169,7 @@ pub fn method_argument_count(descriptor: string): usize ! InstructionError {
 pub fn reference_array_component_descriptor(class_name: string): string {
     const name_bytes = class_name.bytes();
     if name_bytes.len() > 0 and name_bytes[0] == '[' {
-        return string.from(name_bytes);
+        return class_name.clone();
     }
 
     return $"L{class_name};";
@@ -182,9 +182,9 @@ pub fn reference_array_descriptor(component_descriptor: string): string {
 pub fn array_component_descriptor(descriptor: string): string {
     const bytes = descriptor.bytes();
     if bytes.len() == 0 or bytes[0] != '[' {
-        return string.from(bytes[0..0]);
+        return "";
     }
-    return string.from(bytes[1..bytes.len()]);
+    return descriptor.slice(1, descriptor.len());
 }
 
 pub flags ClassAccessFlags: u16 {

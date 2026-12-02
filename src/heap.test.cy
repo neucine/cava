@@ -293,9 +293,9 @@ test "heap interns method type objects by descriptor" {
     };
     var heap = new_heap();
 
-    const first = heap.intern_method_type(0, &method_type_class, "(I)V".bytes());
-    const second = heap.intern_method_type(0, &method_type_class, "(I)V".bytes());
-    const third = heap.intern_method_type(0, &method_type_class, "()V".bytes());
+    const first = heap.intern_method_type(0, &method_type_class, "(I)V");
+    const second = heap.intern_method_type(0, &method_type_class, "(I)V");
+    const third = heap.intern_method_type(0, &method_type_class, "()V");
 
     assert(first.equals(second));
     assert(not first.equals(third));

@@ -3,7 +3,8 @@ import { VM } from .vm;
 import { execute_method_frame_with_runtime, new_frame } from .engine;
 import { Class, Method, Reference, Value, class_access_flags, method_access_flags, null_ref } from .types;
 import { SyncStatus } from std.sync;
-import { sleep_ms } from std.time;
+import std.time;
+import { Duration } from std.time;
 import std.thread;
 
 struct ParallelRequest {
@@ -83,6 +84,18 @@ fn parallel_flag(runtime: &const Runtime, array: Reference, index: usize): i32 {
     return 0;
 }
 
+fn pause_one_millisecond(): void {
+    const delay = Duration.milliseconds(1) catch (problem) {
+        const ignored = problem;
+        assert(false);
+        return;
+    };
+    time.sleep(delay) catch (problem) {
+        const ignored = problem;
+        assert(false);
+    };
+}
+
 fn await_parallel_completion(vm: &VM, pair: ParallelPair): void {
     assert(pair.runtime.arrays.set(pair.first, 1, .int_value(1)));
     assert(pair.runtime.arrays.set(pair.second, 1, .int_value(1)));
@@ -91,10 +104,7 @@ fn await_parallel_completion(vm: &VM, pair: ParallelPair): void {
     while not done and attempts < 5000 {
         done = parallel_flag(&pair.runtime, pair.first, 2) == 42 and parallel_flag(&pair.runtime, pair.second, 2) == 42;
         if not done {
-            sleep_ms(1) catch (problem) {
-                assert(false);
-                return;
-            };
+            pause_one_millisecond();
         }
         attempts = attempts + 1;
     }
@@ -129,10 +139,7 @@ test "Java workers execute arithmetic and arrays while metadata is locked" {
     while not ready and attempts < 5000 {
         ready = parallel_flag(&runtime, arrays[0], 0) == 1 and parallel_flag(&runtime, arrays[1], 0) == 1;
         if not ready {
-            sleep_ms(1) catch (problem) {
-                assert(false);
-                return;
-            };
+            pause_one_millisecond();
         }
         attempts = attempts + 1;
     }

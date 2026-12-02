@@ -89,7 +89,11 @@ pub struct VM {
                                 }
                                 index = index + 1;
                             }
-                            const text = string.from(bytes[..]);
+                            const text = string.from(bytes[..]) catch (problem) {
+                                const ignored = problem;
+                                panic("Java print produced invalid UTF-8");
+                                return;
+                            };
                             if newline {
                                 println(text);
                             } else {

@@ -4,7 +4,8 @@ import { ClassInitializers, new_class_initializers } from .class_initialization;
 import std.sync;
 import { ConcurrentList, Shared, SyncStatus } from std.sync;
 import std.thread;
-import { sleep_ms } from std.time;
+import std.time;
+import { Duration } from std.time;
 
 struct RuntimeWorker {
     handle: thread.Thread;
@@ -33,12 +34,16 @@ pub struct Runtime {
 
     pub fn pause(self: &const Runtime, millis: i64): bool {
         assert(self.state.unlock() == SyncStatus.ok);
-        var succeeded = true;
-        sleep_ms(millis) catch (err) {
-            succeeded = false;
+        const delay = Duration.milliseconds(millis) catch (err) {
+            assert(self.state.lock() == SyncStatus.ok);
+            return false;
+        };
+        time.sleep(delay) catch (err) {
+            assert(self.state.lock() == SyncStatus.ok);
+            return false;
         };
         assert(self.state.lock() == SyncStatus.ok);
-        return succeeded;
+        return true;
     }
 
     pub fn finish(self: &const Runtime): void {

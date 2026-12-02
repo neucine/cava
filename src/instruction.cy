@@ -743,10 +743,18 @@ fn load_constant(context: &Context, vm: &VM, index: u16, wide: bool): void ! Ins
     switch constant {
         .integer(bits) => context.frame.push(.int_value(bits as! i32));
         .float(bits) => context.frame.push(.float_value(bits as! f32));
-        .class_ref(name_index) => { try load_class_constant(context, vm, index, name_index); }
-        .string_ref(utf8_index) => { try load_string_constant(context, vm, utf8_index); }
-        .method_type(descriptor_index) => { try load_method_type_constant(context, vm, descriptor_index); }
-        .method_handle(handle) => { try load_method_handle_constant(context, vm, handle); }
+        .class_ref(name_index) => {
+            try load_class_constant(context, vm, index, name_index);
+        }
+        .string_ref(utf8_index) => {
+            try load_string_constant(context, vm, utf8_index);
+        }
+        .method_type(descriptor_index) => {
+            try load_method_type_constant(context, vm, descriptor_index);
+        }
+        .method_handle(handle) => {
+            try load_method_handle_constant(context, vm, handle);
+        }
         _ => throw InstructionError.invalid_constant;
     }
     return;
@@ -792,10 +800,10 @@ fn load_method_type_constant(context: &Context, vm: &VM, descriptor_index: u16):
         throw InstructionError.invalid_constant;
     }
 
-    var descriptor: []const u8 = "".bytes();
+    var descriptor = "";
     switch context.constant_pool[descriptor_index as usize] {
         .utf8(actual) => {
-            descriptor = actual.bytes();
+            descriptor = actual.clone();
         }
         _ => throw InstructionError.invalid_constant;
     }
@@ -2371,7 +2379,10 @@ pub fn invoke_reflect_constructor(context: &Context, vm: &VM, constructor: Refer
     var classes = vm.method_area.classes[..];
     const target_class = &classes[target_class_index];
     var constructor_method_index: usize = 0;
-    const descriptor = string.from(descriptor_bytes[..]);
+    const descriptor = string.from(descriptor_bytes[..]) catch (problem) {
+        const ignored = problem;
+        throw InstructionError.invalid_constant;
+    };
     if target_class.method_index("<init>", descriptor, false) is constructor_method_index_value {
         constructor_method_index = constructor_method_index_value as usize;
     } else {
@@ -5077,11 +5088,21 @@ pub fn execute_array_next(context: &Context, class_name: string, method_name: st
                 }
             } else {
                 switch opcode {
-                    79 => { value = .int_value(expect_int(value)); }
-                    80 => { value = .long_value(expect_long(value)); }
-                    81 => { value = .float_value(expect_float(value)); }
-                    82 => { value = .double_value(expect_double(value)); }
-                    83 => { value = .ref_value(expect_ref(value)); }
+                    79 => {
+                        value = .int_value(expect_int(value));
+                    }
+                    80 => {
+                        value = .long_value(expect_long(value));
+                    }
+                    81 => {
+                        value = .float_value(expect_float(value));
+                    }
+                    82 => {
+                        value = .double_value(expect_double(value));
+                    }
+                    83 => {
+                        value = .ref_value(expect_ref(value));
+                    }
                     84 => {
                         const raw = expect_int(value);
                         if runtime.arrays.get(reference, index as usize) is current {
@@ -5098,8 +5119,12 @@ pub fn execute_array_next(context: &Context, class_name: string, method_name: st
                             assert(false);
                         }
                     }
-                    85 => { value = .char_value((expect_int(value) & 65535) as u16); }
-                    86 => { value = .short_value(((expect_int(value) & 65535) as u16) as! i16); }
+                    85 => {
+                        value = .char_value((expect_int(value) & 65535) as u16);
+                    }
+                    86 => {
+                        value = .short_value(((expect_int(value) & 65535) as u16) as! i16);
+                    }
                     _ => unreachable;
                 }
                 assert(runtime.arrays.set(reference, index as usize, value));
