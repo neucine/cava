@@ -35,7 +35,7 @@ pub fn enter_method_monitor(runtime: ?Runtime, vm: &VM, class_index: usize, meth
     if MethodAccessFlags.static_flag in access {
         reference = vm.method_area.classes[class_index].class_object;
         if reference.is_null() {
-            const class_class_index = try vm.resolve_class_index("java/lang/Class");
+            const class_class_index = vm.resolve_class_index("java/lang/Class")!;
             var classes = vm.method_area.classes[..];
             reference = vm.heap.allocate_object(class_class_index, &classes[class_class_index]);
             const class = &classes[class_index];
@@ -48,7 +48,7 @@ pub fn enter_method_monitor(runtime: ?Runtime, vm: &VM, class_index: usize, meth
             throw InstructionError.invalid_constant;
         }
     }
-    try enter_monitor(runtime, vm, reference);
+    enter_monitor(runtime, vm, reference)!;
     const held: ?Reference = reference;
     const _cava_optional_243: ?Reference = held;
     return _cava_optional_243;

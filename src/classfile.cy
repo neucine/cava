@@ -36,16 +36,16 @@ pub struct ByteReader {
     }
 
     pub fn read_u2(self: &ByteReader): u16 ! ClassfileError {
-        const high = try self.read_u1();
-        const low = try self.read_u1();
+        const high = self.read_u1()!;
+        const low = self.read_u1()!;
         return (high as u16) * 256 + (low as u16);
     }
 
     pub fn read_u4(self: &ByteReader): u32 ! ClassfileError {
-        const first = try self.read_u1();
-        const second = try self.read_u1();
-        const third = try self.read_u1();
-        const fourth = try self.read_u1();
+        const first = self.read_u1()!;
+        const second = self.read_u1()!;
+        const third = self.read_u1()!;
+        const fourth = self.read_u1()!;
         const value =
         (first as u32) * 16777216 +
         (second as u32) * 65536 +
@@ -214,8 +214,8 @@ pub union Constant {
 }
 
 fn read_member_ref(reader: &ByteReader): ConstantMemberRef ! ClassfileError {
-    const class_index = try reader.read_u2();
-    const name_and_type_index = try reader.read_u2();
+    const class_index = reader.read_u2()!;
+    const name_and_type_index = reader.read_u2()!;
     return ConstantMemberRef {
         class_index: class_index,
         name_and_type_index: name_and_type_index,
@@ -223,8 +223,8 @@ fn read_member_ref(reader: &ByteReader): ConstantMemberRef ! ClassfileError {
 }
 
 fn read_name_and_type(reader: &ByteReader): ConstantNameAndType ! ClassfileError {
-    const name_index = try reader.read_u2();
-    const descriptor_index = try reader.read_u2();
+    const name_index = reader.read_u2()!;
+    const descriptor_index = reader.read_u2()!;
     return ConstantNameAndType {
         name_index: name_index,
         descriptor_index: descriptor_index,
@@ -232,8 +232,8 @@ fn read_name_and_type(reader: &ByteReader): ConstantNameAndType ! ClassfileError
 }
 
 fn read_dynamic_ref(reader: &ByteReader): ConstantDynamicRef ! ClassfileError {
-    const bootstrap_method_attr_index = try reader.read_u2();
-    const name_and_type_index = try reader.read_u2();
+    const bootstrap_method_attr_index = reader.read_u2()!;
+    const name_and_type_index = reader.read_u2()!;
     return ConstantDynamicRef {
         bootstrap_method_attr_index: bootstrap_method_attr_index,
         name_and_type_index: name_and_type_index,
@@ -241,8 +241,8 @@ fn read_dynamic_ref(reader: &ByteReader): ConstantDynamicRef ! ClassfileError {
 }
 
 fn read_wide(reader: &ByteReader): ConstantWide ! ClassfileError {
-    const high_bytes = try reader.read_u4();
-    const low_bytes = try reader.read_u4();
+    const high_bytes = reader.read_u4()!;
+    const low_bytes = reader.read_u4()!;
     return ConstantWide {
         high_bytes: high_bytes,
         low_bytes: low_bytes,
@@ -343,42 +343,42 @@ pub fn decode_modified_utf8(source: []const u8): string ! ClassfileError {
 fn read_constant_payload(reader: &ByteReader, tag: ConstantTag): Constant ! ClassfileError {
     return switch tag {
         .utf8 => {
-            const length = try reader.read_u2();
-            const bytes = try reader.read_bytes(length as usize);
-            const value = try decode_modified_utf8(bytes[..]);
+            const length = reader.read_u2()!;
+            const bytes = reader.read_bytes(length as usize)!;
+            const value = decode_modified_utf8(bytes[..])!;
             yield .utf8(value);
         }
-        .integer => .integer(try reader.read_u4());
-        .float => .float(try reader.read_u4());
-        .long => .long(try read_wide(reader));
-        .double => .double(try read_wide(reader));
-        .class_ref => .class_ref(try reader.read_u2());
-        .string_ref => .string_ref(try reader.read_u2());
-        .field_ref => .field_ref(try read_member_ref(reader));
-        .method_ref => .method_ref(try read_member_ref(reader));
-        .interface_method_ref => .interface_method_ref(try read_member_ref(reader));
-        .name_and_type => .name_and_type(try read_name_and_type(reader));
+        .integer => .integer(reader.read_u4()!);
+        .float => .float(reader.read_u4()!);
+        .long => .long(read_wide(reader)!);
+        .double => .double(read_wide(reader)!);
+        .class_ref => .class_ref(reader.read_u2()!);
+        .string_ref => .string_ref(reader.read_u2()!);
+        .field_ref => .field_ref(read_member_ref(reader)!);
+        .method_ref => .method_ref(read_member_ref(reader)!);
+        .interface_method_ref => .interface_method_ref(read_member_ref(reader)!);
+        .name_and_type => .name_and_type(read_name_and_type(reader)!);
         .method_handle => .method_handle(ConstantMethodHandle {
-            reference_kind: try reader.read_u1(),
-            reference_index: try reader.read_u2(),
+            reference_kind: reader.read_u1()!,
+            reference_index: reader.read_u2()!,
         });
-        .method_type => .method_type(try reader.read_u2());
-        .dynamic => .dynamic(try read_dynamic_ref(reader));
-        .invoke_dynamic => .invoke_dynamic(try read_dynamic_ref(reader));
-        .module_ref => .module_ref(try reader.read_u2());
-        .package_ref => .package_ref(try reader.read_u2());
+        .method_type => .method_type(reader.read_u2()!);
+        .dynamic => .dynamic(read_dynamic_ref(reader)!);
+        .invoke_dynamic => .invoke_dynamic(read_dynamic_ref(reader)!);
+        .module_ref => .module_ref(reader.read_u2()!);
+        .package_ref => .package_ref(reader.read_u2()!);
     };
 }
 
 pub fn read_constant(reader: &ByteReader, out: &Constant): void ! ClassfileError {
-    const tag = try parse_constant_tag(try reader.read_u1());
-    out = try read_constant_payload(reader, tag);
+    const tag = parse_constant_tag(reader.read_u1()!)!;
+    out = read_constant_payload(reader, tag)!;
     return;
 }
 
 fn read_constant_pool_entry(reader: &ByteReader, constants: &List<Constant>): u16 ! ClassfileError {
-    const tag = try parse_constant_tag(try reader.read_u1());
-    constants.push(try read_constant_payload(reader, tag));
+    const tag = parse_constant_tag(reader.read_u1()!)!;
+    constants.push(read_constant_payload(reader, tag)!);
     return constant_tag_slot_width(tag) as u16;
 }
 
@@ -387,7 +387,7 @@ pub fn read_constant_pool(reader: &ByteReader, constant_pool_count: u16, constan
 
     var index: u16 = 1;
     while index < constant_pool_count {
-        const slots = try read_constant_pool_entry(reader, constants);
+        const slots = read_constant_pool_entry(reader, constants)!;
         if slots == 2 {
             constants.push(.unusable(0));
         }
@@ -422,12 +422,12 @@ pub struct MemberInfo {
     }
 
     pub fn read(self: &MemberInfo, reader: &ByteReader): void ! ClassfileError {
-        self.access_flags = try reader.read_u2();
-        self.name_index = try reader.read_u2();
-        self.descriptor_index = try reader.read_u2();
-        const attributes_count = try reader.read_u2();
+        self.access_flags = reader.read_u2()!;
+        self.name_index = reader.read_u2()!;
+        self.descriptor_index = reader.read_u2()!;
+        const attributes_count = reader.read_u2()!;
         var attributes: List<AttributeInfo> = [];
-        try read_attributes(reader, attributes_count, &attributes);
+        read_attributes(reader, attributes_count, &attributes)!;
         self.attributes = attributes;
         return;
     }
@@ -478,24 +478,24 @@ pub struct ClassFile {
     }
 
     pub fn read(self: &ClassFile, reader: &ByteReader): void ! ClassfileError {
-        const header = try read_class_header(reader);
+        const header = read_class_header(reader)!;
         var constant_pool: List<Constant> = [];
-        try read_constant_pool(reader, header.constant_pool_count, &constant_pool);
-        self.access_flags = try reader.read_u2();
-        self.this_class = try reader.read_u2();
-        self.super_class = try reader.read_u2();
-        const interfaces_count = try reader.read_u2();
+        read_constant_pool(reader, header.constant_pool_count, &constant_pool)!;
+        self.access_flags = reader.read_u2()!;
+        self.this_class = reader.read_u2()!;
+        self.super_class = reader.read_u2()!;
+        const interfaces_count = reader.read_u2()!;
         var interfaces: List<u16> = [];
-        try read_interfaces(reader, interfaces_count, &interfaces);
-        const fields_count = try reader.read_u2();
+        read_interfaces(reader, interfaces_count, &interfaces)!;
+        const fields_count = reader.read_u2()!;
         var fields: List<MemberInfo> = [];
-        try read_members(reader, fields_count, &fields);
-        const methods_count = try reader.read_u2();
+        read_members(reader, fields_count, &fields)!;
+        const methods_count = reader.read_u2()!;
         var methods: List<MemberInfo> = [];
-        try read_members(reader, methods_count, &methods);
-        const attributes_count = try reader.read_u2();
+        read_members(reader, methods_count, &methods)!;
+        const attributes_count = reader.read_u2()!;
         var attributes: List<AttributeInfo> = [];
-        try read_attributes(reader, attributes_count, &attributes);
+        read_attributes(reader, attributes_count, &attributes)!;
         self.minor_version = header.minor_version;
         self.major_version = header.major_version;
         self.constant_pool = constant_pool;
@@ -528,7 +528,7 @@ pub struct ClassFile {
         }
 
         return switch self.constant_pool[index] {
-            .class_ref(name_index) => try self.utf8(name_index);
+            .class_ref(name_index) => self.utf8(name_index)!;
             _ => throw ClassfileError.invalid_constant_kind;
         };
     }
@@ -540,8 +540,8 @@ pub struct ClassFile {
 
         return switch self.constant_pool[index] {
             .name_and_type(pair) => ResolvedNameAndType {
-                name: try self.utf8(pair.name_index),
-                descriptor: try self.utf8(pair.descriptor_index),
+                name: self.utf8(pair.name_index)!,
+                descriptor: self.utf8(pair.descriptor_index)!,
             };
             _ => throw ClassfileError.invalid_constant_kind;
         };
@@ -568,9 +568,9 @@ pub struct ClassFile {
             _ => throw ClassfileError.invalid_constant_kind;
         };
 
-        const class_name = try self.class_name(raw.class_index);
-        const name = try self.utf8(pair.name_index);
-        const descriptor = try self.utf8(pair.descriptor_index);
+        const class_name = self.class_name(raw.class_index)!;
+        const name = self.utf8(pair.name_index)!;
+        const descriptor = self.utf8(pair.descriptor_index)!;
         const out = ResolvedMemberRef {
             class_name: class_name,
             name: name,
@@ -626,19 +626,19 @@ pub fn new_classfile(): ClassFile {
 }
 
 pub fn read_attribute_info(reader: &ByteReader): AttributeInfo ! ClassfileError {
-    const name_index = try reader.read_u2();
-    const length = try reader.read_u4();
+    const name_index = reader.read_u2()!;
+    const length = reader.read_u4()!;
     return AttributeInfo {
         name_index: name_index,
         length: length,
-        raw: try reader.read_bytes(length as usize),
+        raw: reader.read_bytes(length as usize)!,
     };
 }
 
 pub fn read_attributes(reader: &ByteReader, count: u16, attributes: &List<AttributeInfo>): void ! ClassfileError {
     var index: u16 = 0;
     while index < count {
-        attributes.push(try read_attribute_info(reader));
+        attributes.push(read_attribute_info(reader)!);
         index = index + 1;
     }
     return;
@@ -652,7 +652,7 @@ pub fn read_members(reader: &ByteReader, count: u16, members: &List<MemberInfo>)
     var index: u16 = 0;
     while index < count {
         var member = new_member_info();
-        try read_member_info(reader, &member);
+        read_member_info(reader, &member)!;
         members.push(member);
         index = index + 1;
     }
@@ -662,7 +662,7 @@ pub fn read_members(reader: &ByteReader, count: u16, members: &List<MemberInfo>)
 pub fn read_interfaces(reader: &ByteReader, count: u16, interfaces: &List<u16>): void ! ClassfileError {
     var index: u16 = 0;
     while index < count {
-        interfaces.push(try reader.read_u2());
+        interfaces.push(reader.read_u2()!);
         index = index + 1;
     }
     return;
@@ -675,14 +675,14 @@ pub struct ClassHeader {
 }
 
 pub fn read_class_header(reader: &ByteReader): ClassHeader ! ClassfileError {
-    const magic = try reader.read_u4();
+    const magic = reader.read_u4()!;
     if magic != 0xCAFEBABE {
         throw ClassfileError.invalid_magic;
     }
 
-    const minor = try reader.read_u2();
-    const major = try reader.read_u2();
-    const constant_pool_count = try reader.read_u2();
+    const minor = reader.read_u2()!;
+    const major = reader.read_u2()!;
+    const constant_pool_count = reader.read_u2()!;
     return ClassHeader {
         minor_version: minor,
         major_version: major,

@@ -127,7 +127,7 @@ fn load_native_class_index(context: &Context, vm: &VM, name: string): usize ! In
 
 fn find_or_load_native_class_index(context: &Context, vm: &VM, name: string): usize ! InstructionError {
     return find_native_class_index(context, vm, name) catch (problem) {
-        return try load_native_class_index(context, vm, name);
+        return load_native_class_index(context, vm, name)!;
     };
 }
 
@@ -350,7 +350,7 @@ fn find_native_instance_method(vm: &VM, class_index: usize, name: string, descri
         if class.super_class == "" {
             throw InstructionError.invalid_constant;
         }
-        current_index = try vm.resolve_class_index(class.super_class.clone());
+        current_index = vm.resolve_class_index(class.super_class.clone())!;
     }
     throw InstructionError.invalid_constant;
 }
@@ -438,8 +438,8 @@ fn java_string_bytes(context: &Context, vm: &VM, reference: Reference): [:]u8 ! 
         const bytes = value.value.clone();
         return bytes;
     }
-    const string_class_index = try find_native_class_index(context, vm, "java/lang/String");
-    const value_field = try get_instance_field(context, vm, reference, string_class_index, "value", "[C");
+    const string_class_index = find_native_class_index(context, vm, "java/lang/String")!;
+    const value_field = get_instance_field(context, vm, reference, string_class_index, "value", "[C")!;
     switch value_field {
         .ref_value(chars_reference) => {
             if vm.heap.array_length(chars_reference) is length {
@@ -502,7 +502,7 @@ fn is_primitive_class_object(context: &Context, vm: &VM, reference: Reference): 
 }
 
 fn ensure_class_object(context: &Context, vm: &VM, class_index: usize): Reference ! InstructionError {
-    const class_class_index = try find_or_load_native_class_index(context, vm, "java/lang/Class");
+    const class_class_index = find_or_load_native_class_index(context, vm, "java/lang/Class")!;
     var classes = vm.method_area.classes[..];
     const class_class = &classes[class_class_index];
     var class = &classes[class_index];
@@ -514,7 +514,7 @@ fn ensure_class_object(context: &Context, vm: &VM, class_index: usize): Referenc
 
 fn descriptor_class_object(context: &Context, vm: &VM, descriptor: []const u8): Reference ! InstructionError {
     if descriptor.len() == 1 {
-        const class_class_index = try find_or_load_native_class_index(context, vm, "java/lang/Class");
+        const class_class_index = find_or_load_native_class_index(context, vm, "java/lang/Class")!;
         var classes = vm.method_area.classes[..];
         return vm.heap.allocate_object(class_class_index, &classes[class_class_index]);
     }
@@ -540,16 +540,16 @@ fn descriptor_class_object(context: &Context, vm: &VM, descriptor: []const u8): 
         const found = find_or_load_native_class_index(context, vm, name) catch (problem) {
             throw InstructionError.invalid_constant;
         };
-        return try ensure_class_object(context, vm, found);
+        return ensure_class_object(context, vm, found)!;
     }
     throw InstructionError.invalid_constant;
 }
 
 fn new_java_reflect_field(context: &Context, vm: &VM, declaring_class: Reference, field: &Field): Reference ! InstructionError {
-    const field_class_index = try find_or_load_native_class_index(context, vm, "java/lang/reflect/Field");
+    const field_class_index = find_or_load_native_class_index(context, vm, "java/lang/reflect/Field")!;
     var classes = vm.method_area.classes[..];
     const reference = vm.heap.allocate_object_with_hierarchy(field_class_index, classes);
-    const type_reference = try descriptor_class_object(context, vm, field.descriptor.bytes());
+    const type_reference = descriptor_class_object(context, vm, field.descriptor.bytes())!;
     var name_reference = null_ref;
     if java_string(context, vm, field.name.bytes()) is actual_name {
         name_reference = actual_name;
@@ -568,13 +568,13 @@ fn new_java_reflect_field(context: &Context, vm: &VM, declaring_class: Reference
     }
     const annotations = vm.heap.allocate_array(annotations_class_index, "B".bytes(), 0);
     classes = vm.method_area.classes[..];
-    try set_instance_field_in(context, vm, classes, reference, field_class_index, "clazz", "Ljava/lang/Class;", .ref_value(declaring_class));
-    try set_instance_field_in(context, vm, classes, reference, field_class_index, "name", "Ljava/lang/String;", .ref_value(name_reference));
-    try set_instance_field_in(context, vm, classes, reference, field_class_index, "type", "Ljava/lang/Class;", .ref_value(type_reference));
-    try set_instance_field_in(context, vm, classes, reference, field_class_index, "modifiers", "I", .int_value(raw_field_access(field.access_flags) as i32));
-    try set_instance_field_in(context, vm, classes, reference, field_class_index, "slot", "I", .int_value(field.slot as i32));
-    try set_instance_field_in(context, vm, classes, reference, field_class_index, "signature", "Ljava/lang/String;", .ref_value(signature_reference));
-    try set_instance_field_in(context, vm, classes, reference, field_class_index, "annotations", "[B", .ref_value(annotations));
+    set_instance_field_in(context, vm, classes, reference, field_class_index, "clazz", "Ljava/lang/Class;", .ref_value(declaring_class))!;
+    set_instance_field_in(context, vm, classes, reference, field_class_index, "name", "Ljava/lang/String;", .ref_value(name_reference))!;
+    set_instance_field_in(context, vm, classes, reference, field_class_index, "type", "Ljava/lang/Class;", .ref_value(type_reference))!;
+    set_instance_field_in(context, vm, classes, reference, field_class_index, "modifiers", "I", .int_value(raw_field_access(field.access_flags) as i32))!;
+    set_instance_field_in(context, vm, classes, reference, field_class_index, "slot", "I", .int_value(field.slot as i32))!;
+    set_instance_field_in(context, vm, classes, reference, field_class_index, "signature", "Ljava/lang/String;", .ref_value(signature_reference))!;
+    set_instance_field_in(context, vm, classes, reference, field_class_index, "annotations", "[B", .ref_value(annotations))!;
     return reference;
 }
 
@@ -599,14 +599,14 @@ fn descriptor_end(descriptor: []const u8, start: usize): usize {
 }
 
 fn new_class_array_for_method_parameters(context: &Context, vm: &VM, method: &Method): Reference ! InstructionError {
-    const class_array_index = try find_or_load_native_class_index(context, vm, "[Ljava/lang/Class;");
+    const class_array_index = find_or_load_native_class_index(context, vm, "[Ljava/lang/Class;")!;
     const array = vm.heap.allocate_array(class_array_index, "Ljava/lang/Class;".bytes(), method.parameter_count as usize);
     const descriptor = method.descriptor.bytes();
     var descriptor_index: usize = 1;
     var parameter_index: usize = 0;
     while descriptor_index < descriptor.len() and descriptor[descriptor_index] != ')' and parameter_index < method.parameter_count as usize {
         const end = descriptor_end(descriptor, descriptor_index);
-        const class_reference = try descriptor_class_object(context, vm, descriptor[descriptor_index..end]);
+        const class_reference = descriptor_class_object(context, vm, descriptor[descriptor_index..end])!;
         const ignored_set = vm.heap.set_element(array, parameter_index, .ref_value(class_reference));
         descriptor_index = end;
         parameter_index = parameter_index + 1;
@@ -615,25 +615,25 @@ fn new_class_array_for_method_parameters(context: &Context, vm: &VM, method: &Me
 }
 
 fn new_java_reflect_constructor(context: &Context, vm: &VM, declaring_class: Reference, method: &Method, slot: usize): Reference ! InstructionError {
-    const constructor_class_index = try find_or_load_native_class_index(context, vm, "java/lang/reflect/Constructor");
+    const constructor_class_index = find_or_load_native_class_index(context, vm, "java/lang/reflect/Constructor")!;
     var classes = vm.method_area.classes[..];
     const reference = vm.heap.allocate_object_with_hierarchy(constructor_class_index, classes);
-    const parameter_types = try new_class_array_for_method_parameters(context, vm, method);
-    const exception_types_index = try find_or_load_native_class_index(context, vm, "[Ljava/lang/Class;");
+    const parameter_types = new_class_array_for_method_parameters(context, vm, method)!;
+    const exception_types_index = find_or_load_native_class_index(context, vm, "[Ljava/lang/Class;")!;
     const exception_types = vm.heap.allocate_array(exception_types_index, "Ljava/lang/Class;".bytes(), 0);
-    const annotations_class_index = try find_or_load_native_class_index(context, vm, "[B");
+    const annotations_class_index = find_or_load_native_class_index(context, vm, "[B")!;
     const annotations = vm.heap.allocate_array(annotations_class_index, "B".bytes(), 0);
     const parameter_annotations = vm.heap.allocate_array(annotations_class_index, "B".bytes(), 0);
     if java_string(context, vm, method.descriptor.bytes()) is signature {
         classes = vm.method_area.classes[..];
-        try set_instance_field_in(context, vm, classes, reference, constructor_class_index, "clazz", "Ljava/lang/Class;", .ref_value(declaring_class));
-        try set_instance_field_in(context, vm, classes, reference, constructor_class_index, "parameterTypes", "[Ljava/lang/Class;", .ref_value(parameter_types));
-        try set_instance_field_in(context, vm, classes, reference, constructor_class_index, "exceptionTypes", "[Ljava/lang/Class;", .ref_value(exception_types));
-        try set_instance_field_in(context, vm, classes, reference, constructor_class_index, "modifiers", "I", .int_value(raw_method_access(method.access_flags) as i32));
-        try set_instance_field_in(context, vm, classes, reference, constructor_class_index, "slot", "I", .int_value(slot as i32));
-        try set_instance_field_in(context, vm, classes, reference, constructor_class_index, "signature", "Ljava/lang/String;", .ref_value(signature));
-        try set_instance_field_in(context, vm, classes, reference, constructor_class_index, "annotations", "[B", .ref_value(annotations));
-        try set_instance_field_in(context, vm, classes, reference, constructor_class_index, "parameterAnnotations", "[B", .ref_value(parameter_annotations));
+        set_instance_field_in(context, vm, classes, reference, constructor_class_index, "clazz", "Ljava/lang/Class;", .ref_value(declaring_class))!;
+        set_instance_field_in(context, vm, classes, reference, constructor_class_index, "parameterTypes", "[Ljava/lang/Class;", .ref_value(parameter_types))!;
+        set_instance_field_in(context, vm, classes, reference, constructor_class_index, "exceptionTypes", "[Ljava/lang/Class;", .ref_value(exception_types))!;
+        set_instance_field_in(context, vm, classes, reference, constructor_class_index, "modifiers", "I", .int_value(raw_method_access(method.access_flags) as i32))!;
+        set_instance_field_in(context, vm, classes, reference, constructor_class_index, "slot", "I", .int_value(slot as i32))!;
+        set_instance_field_in(context, vm, classes, reference, constructor_class_index, "signature", "Ljava/lang/String;", .ref_value(signature))!;
+        set_instance_field_in(context, vm, classes, reference, constructor_class_index, "annotations", "[B", .ref_value(annotations))!;
+        set_instance_field_in(context, vm, classes, reference, constructor_class_index, "parameterAnnotations", "[B", .ref_value(parameter_annotations))!;
         return reference;
     }
     throw InstructionError.invalid_constant;
@@ -704,7 +704,7 @@ fn new_thread_group(context: &Context, vm: &VM): Reference ! InstructionError {
     var classes = vm.method_area.classes[..];
     const group = vm.heap.allocate_object(group_class_index, &classes[group_class_index]);
     if java_string(context, vm, "main".bytes()) is group_name {
-        try set_instance_field_in(context, vm, classes, group, group_class_index, "name", "Ljava/lang/String;", .ref_value(group_name));
+        set_instance_field_in(context, vm, classes, group, group_class_index, "name", "Ljava/lang/String;", .ref_value(group_name))!;
     }
     return group;
 }
@@ -721,14 +721,14 @@ fn new_java_lang_thread(context: &Context, vm: &VM): Reference ! InstructionErro
     var classes = vm.method_area.classes[..];
     const thread = vm.heap.allocate_object(thread_class_index, &classes[thread_class_index]);
     if java_string(context, vm, "main".bytes()) is name {
-        try set_instance_field_in(context, vm, classes, thread, thread_class_index, "name", "Ljava/lang/String;", .ref_value(name));
+        set_instance_field_in(context, vm, classes, thread, thread_class_index, "name", "Ljava/lang/String;", .ref_value(name))!;
     }
-    try set_instance_field_in(context, vm, classes, thread, thread_class_index, "tid", "J", .long_value(1));
-    try set_instance_field_in(context, vm, classes, thread, thread_class_index, "priority", "I", .int_value(1));
-    const group = try new_thread_group(context, vm);
+    set_instance_field_in(context, vm, classes, thread, thread_class_index, "tid", "J", .long_value(1))!;
+    set_instance_field_in(context, vm, classes, thread, thread_class_index, "priority", "I", .int_value(1))!;
+    const group = new_thread_group(context, vm)!;
     if group.non_null() {
         classes = vm.method_area.classes[..];
-        try set_instance_field_in(context, vm, classes, thread, thread_class_index, "group", "Ljava/lang/ThreadGroup;", .ref_value(group));
+        set_instance_field_in(context, vm, classes, thread, thread_class_index, "group", "Ljava/lang/ThreadGroup;", .ref_value(group))!;
     }
     vm.heap.set_current_thread(thread);
     return thread;
@@ -844,22 +844,22 @@ struct JavaLangSystem {
     }
 
     pub fn setIn0(context: &Context, vm: &VM, input: Reference): ?Value ! InstructionError {
-        try set_system_static_ref(context, vm, "in", "Ljava/io/InputStream;", input);
+        set_system_static_ref(context, vm, "in", "Ljava/io/InputStream;", input)!;
         return none;
     }
 
     pub fn setOut0(context: &Context, vm: &VM, output: Reference): ?Value ! InstructionError {
-        try set_system_static_ref(context, vm, "out", "Ljava/io/PrintStream;", output);
+        set_system_static_ref(context, vm, "out", "Ljava/io/PrintStream;", output)!;
         return none;
     }
 
     pub fn setErr0(context: &Context, vm: &VM, error_stream: Reference): ?Value ! InstructionError {
-        try set_system_static_ref(context, vm, "err", "Ljava/io/PrintStream;", error_stream);
+        set_system_static_ref(context, vm, "err", "Ljava/io/PrintStream;", error_stream)!;
         return none;
     }
 
     pub fn arraycopy(context: &Context, vm: &VM, src: Reference, src_pos: i32, dest: Reference, dest_pos: i32, length: i32): ?Value ! InstructionError {
-        try arraycopy(context, vm, src, src_pos, dest, dest_pos, length);
+        arraycopy(context, vm, src, src_pos, dest, dest_pos, length)!;
         return none;
     }
 
@@ -926,12 +926,12 @@ struct JavaLangObject {
         var classes = vm.method_area.classes[..];
         if vm.heap.object_class_index(receiver) is actual_class_index {
             const ignored_class = &classes[actual_class_index];
-            const _cava_optional_234: ?Value = return_value(.ref_value(try ensure_class_object(context, vm, actual_class_index)));
+            const _cava_optional_234: ?Value = return_value(.ref_value(ensure_class_object(context, vm, actual_class_index)!));
             return _cava_optional_234;
         }
         if vm.heap.array_class_index(receiver) is actual_class_index {
             const ignored_class = &classes[actual_class_index];
-            const _cava_optional_233: ?Value = return_value(.ref_value(try ensure_class_object(context, vm, actual_class_index)));
+            const _cava_optional_233: ?Value = return_value(.ref_value(ensure_class_object(context, vm, actual_class_index)!));
             return _cava_optional_233;
         }
         throw InstructionError.invalid_constant;
@@ -939,11 +939,11 @@ struct JavaLangObject {
 
     pub fn clone(context: &Context, vm: &VM, receiver: Reference): ?Value ! InstructionError {
         if vm.heap.object_class_index(receiver) is actual_class_index {
-            const _cava_optional_232: ?Value = return_value(.ref_value(try clone_object(context, vm, receiver, actual_class_index)));
+            const _cava_optional_232: ?Value = return_value(.ref_value(clone_object(context, vm, receiver, actual_class_index)!));
             return _cava_optional_232;
         }
         if vm.heap.array_class_index(receiver) is actual_class_index {
-            const _cava_optional_231: ?Value = return_value(.ref_value(try clone_array(context, vm, receiver, actual_class_index)));
+            const _cava_optional_231: ?Value = return_value(.ref_value(clone_array(context, vm, receiver, actual_class_index)!));
             return _cava_optional_231;
         }
         throw InstructionError.invalid_constant;
@@ -973,7 +973,7 @@ struct JavaLangClass {
 
     pub fn getPrimitiveClass(context: &Context, vm: &VM, name: Reference): ?Value ! InstructionError {
         const ignored_name = name;
-        const class_class_index = try find_or_load_native_class_index(context, vm, "java/lang/Class");
+        const class_class_index = find_or_load_native_class_index(context, vm, "java/lang/Class")!;
         var classes = vm.method_area.classes[..];
         const reference = vm.heap.allocate_object(class_class_index, &classes[class_class_index]);
         const _cava_optional_230: ?Value = return_value(.ref_value(reference));
@@ -1110,20 +1110,20 @@ struct JavaLangClass {
         const ignored_initialize = initialize;
         const ignored_loader = loader;
         const ignored_caller = caller;
-        const name_bytes = try java_string_bytes(context, vm, name);
+        const name_bytes = java_string_bytes(context, vm, name)!;
         const class_name = class_name_from_java_name(name_bytes[..]);
         const class_index = find_or_load_native_class_index(context, vm, class_name) catch (problem) {
             print("cava native error: Class.forName0 missing class ");
             println(class_name);
             throw InstructionError.invalid_constant;
         };
-        const reference = try ensure_class_object(context, vm, class_index);
+        const reference = ensure_class_object(context, vm, class_index)!;
         const _cava_optional_221: ?Value = return_value(.ref_value(reference));
         return _cava_optional_221;
     }
 
     pub fn initClassName(context: &Context, vm: &VM, receiver: Reference): ?Value ! InstructionError {
-        const _cava_optional_220: ?Value = try JavaLangClass.getName0(context, vm, receiver);
+        const _cava_optional_220: ?Value = JavaLangClass.getName0(context, vm, receiver)!;
         return _cava_optional_220;
     }
 
@@ -1166,7 +1166,7 @@ struct JavaLangClass {
             if component.len() > 2 and component[0] == 'L' {
                 const name = class.component_type.slice(1, class.component_type.len() - 1);
                 if find_or_load_native_class_index_optional(context, vm, name) is component_index {
-                    const reference = try ensure_class_object(context, vm, component_index);
+                    const reference = ensure_class_object(context, vm, component_index)!;
                     const _cava_optional_214: ?Value = return_value(.ref_value(reference));
                     return _cava_optional_214;
                 }
@@ -1174,12 +1174,12 @@ struct JavaLangClass {
             if component.len() > 0 and component[0] == '[' {
                 const name = class.component_type.clone();
                 if find_or_load_native_class_index_optional(context, vm, name) is component_index {
-                    const reference = try ensure_class_object(context, vm, component_index);
+                    const reference = ensure_class_object(context, vm, component_index)!;
                     const _cava_optional_213: ?Value = return_value(.ref_value(reference));
                     return _cava_optional_213;
                 }
             }
-            const class_class_index = try find_or_load_native_class_index(context, vm, "java/lang/Class");
+            const class_class_index = find_or_load_native_class_index(context, vm, "java/lang/Class")!;
             var class_class = &classes[class_class_index];
             if class_class.class_object.is_null() {
                 class_class.class_object = vm.heap.allocate_object(class_class_index, class_class);
@@ -1224,7 +1224,7 @@ struct JavaLangClass {
                 return _cava_optional_208;
             }
             if find_loaded_class_index(classes, super_class) is super_index {
-                const _cava_optional_207: ?Value = return_value(.ref_value(try ensure_class_object(context, vm, super_index)));
+                const _cava_optional_207: ?Value = return_value(.ref_value(ensure_class_object(context, vm, super_index)!));
                 return _cava_optional_207;
             }
             const _cava_optional_206: ?Value = return_value(.ref_value(null_ref));
@@ -1234,7 +1234,7 @@ struct JavaLangClass {
     }
 
     pub fn getClassAccessFlagsRaw0(context: &Context, vm: &VM, receiver: Reference): ?Value ! InstructionError {
-        const _cava_optional_205: ?Value = try JavaLangClass.getModifiers(context, vm, receiver);
+        const _cava_optional_205: ?Value = JavaLangClass.getModifiers(context, vm, receiver)!;
         return _cava_optional_205;
     }
 
@@ -1326,7 +1326,7 @@ fn java_lang_string_builder_append(context: &Context, vm: &VM, receiver: Referen
     } else {
         throw InstructionError.invalid_constant;
     }
-    const combined_ref = try concat_java_string(context, vm, current_ref, value);
+    const combined_ref = concat_java_string(context, vm, current_ref, value)!;
     if not vm.heap.set_field(receiver, slot, .ref_value(combined_ref)) {
         throw InstructionError.invalid_constant;
     }
@@ -1368,24 +1368,24 @@ fn java_io_print_stream_println(context: &Context, vm: &VM, receiver: Reference,
 
 struct JavaLangFloat {
     pub fn floatToRawIntBits(context: &Context, value: f32): ?Value ! InstructionError {
-        const _cava_optional_194: ?Value = return_value(.int_value(value as! i32));
+        const _cava_optional_194: ?Value = return_value(.int_value(value as~ i32));
         return _cava_optional_194;
     }
 
     pub fn intBitsToFloat(context: &Context, value: i32): ?Value ! InstructionError {
-        const _cava_optional_193: ?Value = return_value(.float_value(value as! f32));
+        const _cava_optional_193: ?Value = return_value(.float_value(value as~ f32));
         return _cava_optional_193;
     }
 }
 
 struct JavaLangDouble {
     pub fn doubleToRawLongBits(context: &Context, value: f64): ?Value ! InstructionError {
-        const _cava_optional_192: ?Value = return_value(.long_value(value as! i64));
+        const _cava_optional_192: ?Value = return_value(.long_value(value as~ i64));
         return _cava_optional_192;
     }
 
     pub fn longBitsToDouble(context: &Context, value: i64): ?Value ! InstructionError {
-        const _cava_optional_191: ?Value = return_value(.double_value(value as! f64));
+        const _cava_optional_191: ?Value = return_value(.double_value(value as~ f64));
         return _cava_optional_191;
     }
 }
@@ -1396,7 +1396,7 @@ struct JavaLangThread {
     }
 
     pub fn currentThread(context: &Context, vm: &VM): ?Value ! InstructionError {
-        const _cava_optional_190: ?Value = return_value(.ref_value(try new_java_lang_thread(context, vm)));
+        const _cava_optional_190: ?Value = return_value(.ref_value(new_java_lang_thread(context, vm)!));
         return _cava_optional_190;
     }
 
@@ -1426,8 +1426,8 @@ struct JavaLangThread {
         if classes[receiver_class_index].name == "java/lang/ref/Reference$ReferenceHandler" {
             return none;
         }
-        const ignored_target = try find_native_instance_method(vm, receiver_class_index, "run", "()V");
-        try set_instance_field(context, vm, receiver, try vm.resolve_class_index("java/lang/Thread"), "threadStatus", "I", .int_value(2));
+        const ignored_target = find_native_instance_method(vm, receiver_class_index, "run", "()V")!;
+        set_instance_field(context, vm, receiver, vm.resolve_class_index("java/lang/Thread")!, "threadStatus", "I", .int_value(2))!;
         const ignored_started = vm.heap.mark_java_thread_started(receiver);
 
         if context.runtime is actual_runtime {
@@ -1605,7 +1605,7 @@ struct JavaLangRefReference {
 
 struct SunReflectReflection {
     pub fn getCallerClass(context: &Context, vm: &VM): ?Value ! InstructionError {
-        const _cava_optional_174: ?Value = return_value(.ref_value(try ensure_class_object(context, vm, context.class_index)));
+        const _cava_optional_174: ?Value = return_value(.ref_value(ensure_class_object(context, vm, context.class_index)!));
         return _cava_optional_174;
     }
 
@@ -1622,12 +1622,12 @@ struct SunReflectReflection {
 
 struct JdkInternalReflectReflection {
     pub fn getCallerClass(context: &Context, vm: &VM): ?Value ! InstructionError {
-        const _cava_optional_172: ?Value = try SunReflectReflection.getCallerClass(context, vm);
+        const _cava_optional_172: ?Value = SunReflectReflection.getCallerClass(context, vm)!;
         return _cava_optional_172;
     }
 
     pub fn getClassAccessFlags(context: &Context, vm: &VM, class_object: Reference): ?Value ! InstructionError {
-        const _cava_optional_171: ?Value = try SunReflectReflection.getClassAccessFlags(context, vm, class_object);
+        const _cava_optional_171: ?Value = SunReflectReflection.getClassAccessFlags(context, vm, class_object)!;
         return _cava_optional_171;
     }
 }
@@ -1663,10 +1663,10 @@ struct SunMiscUnsafe {
     }
 
     pub fn objectFieldOffset(context: &Context, vm: &VM, field: Reference): ?Value ! InstructionError {
-        const field_class_index = try find_or_load_native_class_index(context, vm, "java/lang/reflect/Field");
+        const field_class_index = find_or_load_native_class_index(context, vm, "java/lang/reflect/Field")!;
         var classes = vm.method_area.classes[..];
-        const clazz_value = try get_instance_field_in(context, vm, classes, field, field_class_index, "clazz", "Ljava/lang/Class;");
-        const slot_value = try get_instance_field_in(context, vm, classes, field, field_class_index, "slot", "I");
+        const clazz_value = get_instance_field_in(context, vm, classes, field, field_class_index, "clazz", "Ljava/lang/Class;")!;
+        const slot_value = get_instance_field_in(context, vm, classes, field, field_class_index, "slot", "I")!;
         switch clazz_value {
             .ref_value(clazz) => {
                 classes = vm.method_area.classes[..];
@@ -1990,12 +1990,12 @@ fn method_is(method: &Method, name: string, descriptor: string): bool {
 }
 
 pub fn execute_native_method(context: &Context, vm: &VM, class_index: usize, method_index: usize, receiver: ?Reference, arguments: List<Value>): ?Value ! InstructionError {
-    const monitor = try enter_method_monitor(context.runtime, vm, class_index, method_index, receiver);
+    const monitor = enter_method_monitor(context.runtime, vm, class_index, method_index, receiver)!;
     const result = execute_native_method_body(context, vm, class_index, method_index, receiver, arguments) catch (problem) {
-        try exit_method_monitor(vm, monitor);
+        exit_method_monitor(vm, monitor)!;
         throw problem;
     };
-    try exit_method_monitor(vm, monitor);
+    exit_method_monitor(vm, monitor)!;
     const _cava_optional_132: ?Value = result;
     return _cava_optional_132;
 }
@@ -2010,7 +2010,7 @@ fn execute_native_method_body(context: &Context, vm: &VM, class_index: usize, me
         if args.len() == 0 {
             throw InstructionError.invalid_constant;
         }
-        const _cava_optional_131: ?Value = try invoke_privileged_action(context, vm, ref_arg(&args, 0));
+        const _cava_optional_131: ?Value = invoke_privileged_action(context, vm, ref_arg(&args, 0))!;
         return _cava_optional_131;
     }
     if class.name == "java/lang/System" and method_is(method, "initProperties", "(Ljava/util/Properties;)Ljava/util/Properties;") {
@@ -2019,7 +2019,7 @@ fn execute_native_method_body(context: &Context, vm: &VM, class_index: usize, me
         }
         const properties = ref_arg(&args, 0);
         if properties.non_null() {
-            const _cava_optional_130: ?Value = try initialize_java_system_properties(context, vm, properties);
+            const _cava_optional_130: ?Value = initialize_java_system_properties(context, vm, properties)!;
             return _cava_optional_130;
         }
     }
@@ -2027,588 +2027,588 @@ fn execute_native_method_body(context: &Context, vm: &VM, class_index: usize, me
         if args.len() < 2 {
             throw InstructionError.invalid_constant;
         }
-        const _cava_optional_129: ?Value = try invoke_reflect_constructor(context, vm, ref_arg(&args, 0), ref_arg(&args, 1));
+        const _cava_optional_129: ?Value = invoke_reflect_constructor(context, vm, ref_arg(&args, 0), ref_arg(&args, 1))!;
         return _cava_optional_129;
     }
     if class.name == "java/lang/System" {
         if method_is(method, "registerNatives", "()V") {
-            const _cava_optional_128: ?Value = try JavaLangSystem.registerNatives(context);
+            const _cava_optional_128: ?Value = JavaLangSystem.registerNatives(context)!;
             return _cava_optional_128;
         }
         if method_is(method, "setIn0", "(Ljava/io/InputStream;)V") {
-            const _cava_optional_127: ?Value = try JavaLangSystem.setIn0(context, vm, ref_arg(&args, 0));
+            const _cava_optional_127: ?Value = JavaLangSystem.setIn0(context, vm, ref_arg(&args, 0))!;
             return _cava_optional_127;
         }
         if method_is(method, "setOut0", "(Ljava/io/PrintStream;)V") {
-            const _cava_optional_126: ?Value = try JavaLangSystem.setOut0(context, vm, ref_arg(&args, 0));
+            const _cava_optional_126: ?Value = JavaLangSystem.setOut0(context, vm, ref_arg(&args, 0))!;
             return _cava_optional_126;
         }
         if method_is(method, "setErr0", "(Ljava/io/PrintStream;)V") {
-            const _cava_optional_125: ?Value = try JavaLangSystem.setErr0(context, vm, ref_arg(&args, 0));
+            const _cava_optional_125: ?Value = JavaLangSystem.setErr0(context, vm, ref_arg(&args, 0))!;
             return _cava_optional_125;
         }
         if method_is(method, "currentTimeMillis", "()J") {
-            const _cava_optional_124: ?Value = try JavaLangSystem.currentTimeMillis(context);
+            const _cava_optional_124: ?Value = JavaLangSystem.currentTimeMillis(context)!;
             return _cava_optional_124;
         }
         if method_is(method, "nanoTime", "()J") {
-            const _cava_optional_123: ?Value = try JavaLangSystem.nanoTime(context);
+            const _cava_optional_123: ?Value = JavaLangSystem.nanoTime(context)!;
             return _cava_optional_123;
         }
         if method_is(method, "arraycopy", "(Ljava/lang/Object;ILjava/lang/Object;II)V") {
-            const _cava_optional_122: ?Value = try JavaLangSystem.arraycopy(context, vm, ref_arg(&args, 0), int_arg(&args, 1), ref_arg(&args, 2), int_arg(&args, 3), int_arg(&args, 4));
+            const _cava_optional_122: ?Value = JavaLangSystem.arraycopy(context, vm, ref_arg(&args, 0), int_arg(&args, 1), ref_arg(&args, 2), int_arg(&args, 3), int_arg(&args, 4))!;
             return _cava_optional_122;
         }
         if method_is(method, "identityHashCode", "(Ljava/lang/Object;)I") {
-            const _cava_optional_121: ?Value = try JavaLangSystem.identityHashCode(context, ref_arg(&args, 0));
+            const _cava_optional_121: ?Value = JavaLangSystem.identityHashCode(context, ref_arg(&args, 0))!;
             return _cava_optional_121;
         }
         if method_is(method, "mapLibraryName", "(Ljava/lang/String;)Ljava/lang/String;") {
-            const _cava_optional_120: ?Value = try JavaLangSystem.mapLibraryName(context, ref_arg(&args, 0));
+            const _cava_optional_120: ?Value = JavaLangSystem.mapLibraryName(context, ref_arg(&args, 0))!;
             return _cava_optional_120;
         }
         if method_is(method, "initProperties", "(Ljava/util/Properties;)Ljava/util/Properties;") {
-            const _cava_optional_119: ?Value = try JavaLangSystem.initProperties(context, ref_arg(&args, 0));
+            const _cava_optional_119: ?Value = JavaLangSystem.initProperties(context, ref_arg(&args, 0))!;
             return _cava_optional_119;
         }
         if method_is(method, "getProperty", "(Ljava/lang/String;)Ljava/lang/String;") {
-            const _cava_optional_118: ?Value = try JavaLangSystem.getProperty(context, vm, ref_arg(&args, 0));
+            const _cava_optional_118: ?Value = JavaLangSystem.getProperty(context, vm, ref_arg(&args, 0))!;
             return _cava_optional_118;
         }
     }
 
     if class.name == "java/lang/Object" {
         if method_is(method, "<init>", "()V") {
-            const _cava_optional_117: ?Value = try JavaLangObject.init(context, try receiver_ref(receiver));
+            const _cava_optional_117: ?Value = JavaLangObject.init(context, receiver_ref(receiver)!)!;
             return _cava_optional_117;
         }
         if method_is(method, "registerNatives", "()V") {
-            const _cava_optional_116: ?Value = try JavaLangObject.registerNatives(context);
+            const _cava_optional_116: ?Value = JavaLangObject.registerNatives(context)!;
             return _cava_optional_116;
         }
         if method_is(method, "hashCode", "()I") {
-            const _cava_optional_115: ?Value = try JavaLangObject.hashCode(context, try receiver_ref(receiver));
+            const _cava_optional_115: ?Value = JavaLangObject.hashCode(context, receiver_ref(receiver)!)!;
             return _cava_optional_115;
         }
         if method_is(method, "getClass", "()Ljava/lang/Class;") {
-            const _cava_optional_114: ?Value = try JavaLangObject.getClass(context, vm, try receiver_ref(receiver));
+            const _cava_optional_114: ?Value = JavaLangObject.getClass(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_114;
         }
         if method_is(method, "clone", "()Ljava/lang/Object;") {
-            const _cava_optional_113: ?Value = try JavaLangObject.clone(context, vm, try receiver_ref(receiver));
+            const _cava_optional_113: ?Value = JavaLangObject.clone(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_113;
         }
         if method_is(method, "notify", "()V") {
-            const _cava_optional_112: ?Value = try JavaLangObject.notify(context, try receiver_ref(receiver));
+            const _cava_optional_112: ?Value = JavaLangObject.notify(context, receiver_ref(receiver)!)!;
             return _cava_optional_112;
         }
         if method_is(method, "notifyAll", "()V") {
-            const _cava_optional_111: ?Value = try JavaLangObject.notifyAll(context, try receiver_ref(receiver));
+            const _cava_optional_111: ?Value = JavaLangObject.notifyAll(context, receiver_ref(receiver)!)!;
             return _cava_optional_111;
         }
         if method_is(method, "wait", "(J)V") {
-            const _cava_optional_110: ?Value = try JavaLangObject.wait(context, try receiver_ref(receiver), long_arg(&args, 0));
+            const _cava_optional_110: ?Value = JavaLangObject.wait(context, receiver_ref(receiver)!, long_arg(&args, 0))!;
             return _cava_optional_110;
         }
     }
 
     if class.name == "java/lang/String" {
         if method_is(method, "intern", "()Ljava/lang/String;") {
-            const _cava_optional_109: ?Value = try JavaLangString.intern(context, try receiver_ref(receiver));
+            const _cava_optional_109: ?Value = JavaLangString.intern(context, receiver_ref(receiver)!)!;
             return _cava_optional_109;
         }
     }
 
     if class.name == "java/lang/StringBuilder" {
         if method_is(method, "<init>", "()V") {
-            const _cava_optional_108: ?Value = try java_lang_string_builder_init(context, vm, try receiver_ref(receiver));
+            const _cava_optional_108: ?Value = java_lang_string_builder_init(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_108;
         }
         if method_is(method, "append", "(Ljava/lang/String;)Ljava/lang/StringBuilder;") {
-            const _cava_optional_107: ?Value = try java_lang_string_builder_append(context, vm, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_107: ?Value = java_lang_string_builder_append(context, vm, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_107;
         }
         if method_is(method, "toString", "()Ljava/lang/String;") {
-            const _cava_optional_106: ?Value = try java_lang_string_builder_to_string(context, vm, try receiver_ref(receiver));
+            const _cava_optional_106: ?Value = java_lang_string_builder_to_string(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_106;
         }
     }
 
     if class.name == "java/lang/Class" {
         if method_is(method, "registerNatives", "()V") {
-            const _cava_optional_105: ?Value = try JavaLangClass.registerNatives(context);
+            const _cava_optional_105: ?Value = JavaLangClass.registerNatives(context)!;
             return _cava_optional_105;
         }
         if method_is(method, "getPrimitiveClass", "(Ljava/lang/String;)Ljava/lang/Class;") {
-            const _cava_optional_104: ?Value = try JavaLangClass.getPrimitiveClass(context, vm, ref_arg(&args, 0));
+            const _cava_optional_104: ?Value = JavaLangClass.getPrimitiveClass(context, vm, ref_arg(&args, 0))!;
             return _cava_optional_104;
         }
         if method_is(method, "desiredAssertionStatus0", "(Ljava/lang/Class;)Z") {
-            const _cava_optional_103: ?Value = try JavaLangClass.desiredAssertionStatus0(context, ref_arg(&args, 0));
+            const _cava_optional_103: ?Value = JavaLangClass.desiredAssertionStatus0(context, ref_arg(&args, 0))!;
             return _cava_optional_103;
         }
         if method_is(method, "getDeclaredFields0", "(Z)[Ljava/lang/reflect/Field;") {
-            const _cava_optional_102: ?Value = try JavaLangClass.getDeclaredFields0(context, vm, try receiver_ref(receiver), int_arg(&args, 0));
+            const _cava_optional_102: ?Value = JavaLangClass.getDeclaredFields0(context, vm, receiver_ref(receiver)!, int_arg(&args, 0))!;
             return _cava_optional_102;
         }
         if method_is(method, "getDeclaredConstructors0", "(Z)[Ljava/lang/reflect/Constructor;") {
-            const _cava_optional_101: ?Value = try JavaLangClass.getDeclaredConstructors0(context, vm, try receiver_ref(receiver), int_arg(&args, 0));
+            const _cava_optional_101: ?Value = JavaLangClass.getDeclaredConstructors0(context, vm, receiver_ref(receiver)!, int_arg(&args, 0))!;
             return _cava_optional_101;
         }
         if method_is(method, "isPrimitive", "()Z") {
-            const _cava_optional_100: ?Value = try JavaLangClass.isPrimitive(context, vm, try receiver_ref(receiver));
+            const _cava_optional_100: ?Value = JavaLangClass.isPrimitive(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_100;
         }
         if method_is(method, "forName0", "(Ljava/lang/String;ZLjava/lang/ClassLoader;Ljava/lang/Class;)Ljava/lang/Class;") {
-            const _cava_optional_99: ?Value = try JavaLangClass.forName0(context, vm, ref_arg(&args, 0), int_arg(&args, 1), ref_arg(&args, 2), ref_arg(&args, 3));
+            const _cava_optional_99: ?Value = JavaLangClass.forName0(context, vm, ref_arg(&args, 0), int_arg(&args, 1), ref_arg(&args, 2), ref_arg(&args, 3))!;
             return _cava_optional_99;
         }
         if method_is(method, "isAssignableFrom", "(Ljava/lang/Class;)Z") {
-            const _cava_optional_98: ?Value = try JavaLangClass.isAssignableFrom(context, vm, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_98: ?Value = JavaLangClass.isAssignableFrom(context, vm, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_98;
         }
         if method_is(method, "getName0", "()Ljava/lang/String;") {
-            const _cava_optional_97: ?Value = try JavaLangClass.getName0(context, vm, try receiver_ref(receiver));
+            const _cava_optional_97: ?Value = JavaLangClass.getName0(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_97;
         }
         if method_is(method, "initClassName", "()Ljava/lang/String;") {
-            const _cava_optional_96: ?Value = try JavaLangClass.initClassName(context, vm, try receiver_ref(receiver));
+            const _cava_optional_96: ?Value = JavaLangClass.initClassName(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_96;
         }
         if method_is(method, "descriptorString", "()Ljava/lang/String;") {
-            const _cava_optional_95: ?Value = try JavaLangClass.descriptorString(context, vm, try receiver_ref(receiver));
+            const _cava_optional_95: ?Value = JavaLangClass.descriptorString(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_95;
         }
         if method_is(method, "isArray", "()Z") {
-            const _cava_optional_94: ?Value = try JavaLangClass.isArray(context, vm, try receiver_ref(receiver));
+            const _cava_optional_94: ?Value = JavaLangClass.isArray(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_94;
         }
         if method_is(method, "getComponentType", "()Ljava/lang/Class;") {
-            const _cava_optional_93: ?Value = try JavaLangClass.getComponentType(context, vm, try receiver_ref(receiver));
+            const _cava_optional_93: ?Value = JavaLangClass.getComponentType(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_93;
         }
         if method_is(method, "isInterface", "()Z") {
-            const _cava_optional_92: ?Value = try JavaLangClass.isInterface(context, vm, try receiver_ref(receiver));
+            const _cava_optional_92: ?Value = JavaLangClass.isInterface(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_92;
         }
         if method_is(method, "getModifiers", "()I") {
-            const _cava_optional_91: ?Value = try JavaLangClass.getModifiers(context, vm, try receiver_ref(receiver));
+            const _cava_optional_91: ?Value = JavaLangClass.getModifiers(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_91;
         }
         if method_is(method, "getSuperclass", "()Ljava/lang/Class;") {
-            const _cava_optional_90: ?Value = try JavaLangClass.getSuperclass(context, vm, try receiver_ref(receiver));
+            const _cava_optional_90: ?Value = JavaLangClass.getSuperclass(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_90;
         }
         if method_is(method, "getClassAccessFlagsRaw0", "()I") {
-            const _cava_optional_89: ?Value = try JavaLangClass.getClassAccessFlagsRaw0(context, vm, try receiver_ref(receiver));
+            const _cava_optional_89: ?Value = JavaLangClass.getClassAccessFlagsRaw0(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_89;
         }
         if method_is(method, "getClassFileVersion0", "()I") {
-            const _cava_optional_88: ?Value = try JavaLangClass.getClassFileVersion0(context, try receiver_ref(receiver));
+            const _cava_optional_88: ?Value = JavaLangClass.getClassFileVersion0(context, receiver_ref(receiver)!)!;
             return _cava_optional_88;
         }
         if method_is(method, "isHidden", "()Z") {
-            const _cava_optional_87: ?Value = try JavaLangClass.isHidden(context, try receiver_ref(receiver));
+            const _cava_optional_87: ?Value = JavaLangClass.isHidden(context, receiver_ref(receiver)!)!;
             return _cava_optional_87;
         }
         if method_is(method, "isRecord0", "()Z") {
-            const _cava_optional_86: ?Value = try JavaLangClass.isRecord0(context, try receiver_ref(receiver));
+            const _cava_optional_86: ?Value = JavaLangClass.isRecord0(context, receiver_ref(receiver)!)!;
             return _cava_optional_86;
         }
     }
 
     if class.name == "java/lang/ClassLoader" {
         if method_is(method, "registerNatives", "()V") {
-            const _cava_optional_85: ?Value = try JavaLangClassLoader.registerNatives(context);
+            const _cava_optional_85: ?Value = JavaLangClassLoader.registerNatives(context)!;
             return _cava_optional_85;
         }
         if method_is(method, "findBuiltinLib", "(Ljava/lang/String;)Ljava/lang/String;") {
-            const _cava_optional_84: ?Value = try JavaLangClassLoader.findBuiltinLib(context, ref_arg(&args, 0));
+            const _cava_optional_84: ?Value = JavaLangClassLoader.findBuiltinLib(context, ref_arg(&args, 0))!;
             return _cava_optional_84;
         }
     }
 
     if class.name == "java/lang/ClassLoader$NativeLibrary" {
         if method_is(method, "load", "(Ljava/lang/String;Z)V") {
-            const _cava_optional_83: ?Value = try JavaLangClassLoaderNativeLibrary.load(context, try receiver_ref(receiver), ref_arg(&args, 0), int_arg(&args, 1));
+            const _cava_optional_83: ?Value = JavaLangClassLoaderNativeLibrary.load(context, receiver_ref(receiver)!, ref_arg(&args, 0), int_arg(&args, 1))!;
             return _cava_optional_83;
         }
     }
 
     if class.name == "java/lang/reflect/Array" {
         if method_is(method, "newArray", "(Ljava/lang/Class;I)Ljava/lang/Object;") {
-            const _cava_optional_82: ?Value = try JavaLangReflectArray.newArray(context, vm, ref_arg(&args, 0), int_arg(&args, 1));
+            const _cava_optional_82: ?Value = JavaLangReflectArray.newArray(context, vm, ref_arg(&args, 0), int_arg(&args, 1))!;
             return _cava_optional_82;
         }
     }
 
     if class.name == "java/lang/Package" {
         if method_is(method, "getSystemPackage0", "(Ljava/lang/String;)Ljava/lang/String;") {
-            const _cava_optional_81: ?Value = try JavaLangPackage.getSystemPackage0(context, ref_arg(&args, 0));
+            const _cava_optional_81: ?Value = JavaLangPackage.getSystemPackage0(context, ref_arg(&args, 0))!;
             return _cava_optional_81;
         }
     }
 
     if class.name == "java/lang/Float" {
         if method_is(method, "floatToRawIntBits", "(F)I") {
-            const _cava_optional_80: ?Value = try JavaLangFloat.floatToRawIntBits(context, float_arg(&args, 0));
+            const _cava_optional_80: ?Value = JavaLangFloat.floatToRawIntBits(context, float_arg(&args, 0))!;
             return _cava_optional_80;
         }
         if method_is(method, "intBitsToFloat", "(I)F") {
-            const _cava_optional_79: ?Value = try JavaLangFloat.intBitsToFloat(context, int_arg(&args, 0));
+            const _cava_optional_79: ?Value = JavaLangFloat.intBitsToFloat(context, int_arg(&args, 0))!;
             return _cava_optional_79;
         }
     }
 
     if class.name == "java/lang/Double" {
         if method_is(method, "doubleToRawLongBits", "(D)J") {
-            const _cava_optional_78: ?Value = try JavaLangDouble.doubleToRawLongBits(context, double_arg(&args, 0));
+            const _cava_optional_78: ?Value = JavaLangDouble.doubleToRawLongBits(context, double_arg(&args, 0))!;
             return _cava_optional_78;
         }
         if method_is(method, "longBitsToDouble", "(J)D") {
-            const _cava_optional_77: ?Value = try JavaLangDouble.longBitsToDouble(context, long_arg(&args, 0));
+            const _cava_optional_77: ?Value = JavaLangDouble.longBitsToDouble(context, long_arg(&args, 0))!;
             return _cava_optional_77;
         }
     }
 
     if class.name == "java/lang/Thread" {
         if method_is(method, "registerNatives", "()V") {
-            const _cava_optional_76: ?Value = try JavaLangThread.registerNatives(context);
+            const _cava_optional_76: ?Value = JavaLangThread.registerNatives(context)!;
             return _cava_optional_76;
         }
         if method_is(method, "currentThread", "()Ljava/lang/Thread;") {
-            const _cava_optional_75: ?Value = try JavaLangThread.currentThread(context, vm);
+            const _cava_optional_75: ?Value = JavaLangThread.currentThread(context, vm)!;
             return _cava_optional_75;
         }
         if method_is(method, "isAlive", "()Z") {
-            const _cava_optional_74: ?Value = try JavaLangThread.isAlive(context, vm, try receiver_ref(receiver));
+            const _cava_optional_74: ?Value = JavaLangThread.isAlive(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_74;
         }
         if method_is(method, "setPriority0", "(I)V") {
-            const _cava_optional_73: ?Value = try JavaLangThread.setPriority0(context, try receiver_ref(receiver), int_arg(&args, 0));
+            const _cava_optional_73: ?Value = JavaLangThread.setPriority0(context, receiver_ref(receiver)!, int_arg(&args, 0))!;
             return _cava_optional_73;
         }
         if method_is(method, "start0", "()V") {
-            const _cava_optional_72: ?Value = try JavaLangThread.start0(context, vm, try receiver_ref(receiver));
+            const _cava_optional_72: ?Value = JavaLangThread.start0(context, vm, receiver_ref(receiver)!)!;
             return _cava_optional_72;
         }
         if method_is(method, "sleep", "(J)V") {
-            const _cava_optional_71: ?Value = try JavaLangThread.sleep(context, long_arg(&args, 0));
+            const _cava_optional_71: ?Value = JavaLangThread.sleep(context, long_arg(&args, 0))!;
             return _cava_optional_71;
         }
         if method_is(method, "interrupt0", "()V") {
-            const _cava_optional_70: ?Value = try JavaLangThread.interrupt0(context, try receiver_ref(receiver));
+            const _cava_optional_70: ?Value = JavaLangThread.interrupt0(context, receiver_ref(receiver)!)!;
             return _cava_optional_70;
         }
         if method_is(method, "isInterrupted", "(Z)Z") {
-            const _cava_optional_69: ?Value = try JavaLangThread.isInterrupted(context, try receiver_ref(receiver), int_arg(&args, 0));
+            const _cava_optional_69: ?Value = JavaLangThread.isInterrupted(context, receiver_ref(receiver)!, int_arg(&args, 0))!;
             return _cava_optional_69;
         }
         if method_is(method, "holdsLock", "(Ljava/lang/Object;)Z") {
-            const _cava_optional_68: ?Value = try JavaLangThread.holdsLock(context, vm, ref_arg(&args, 0));
+            const _cava_optional_68: ?Value = JavaLangThread.holdsLock(context, vm, ref_arg(&args, 0))!;
             return _cava_optional_68;
         }
         if method_is(method, "yield0", "()V") or method_is(method, "yield", "()V") {
-            const _cava_optional_67: ?Value = try JavaLangThread.yield0(context);
+            const _cava_optional_67: ?Value = JavaLangThread.yield0(context)!;
             return _cava_optional_67;
         }
         if method_is(method, "clearInterruptEvent", "()V") {
-            const _cava_optional_66: ?Value = try JavaLangThread.clearInterruptEvent(context);
+            const _cava_optional_66: ?Value = JavaLangThread.clearInterruptEvent(context)!;
             return _cava_optional_66;
         }
         if method_is(method, "setNativeName", "(Ljava/lang/String;)V") {
-            const _cava_optional_65: ?Value = try JavaLangThread.setNativeName(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_65: ?Value = JavaLangThread.setNativeName(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_65;
         }
     }
 
     if class.name == "java/lang/Throwable" {
         if method_is(method, "getStackTraceDepth", "()I") {
-            const _cava_optional_64: ?Value = try JavaLangThrowable.getStackTraceDepth(context, try receiver_ref(receiver));
+            const _cava_optional_64: ?Value = JavaLangThrowable.getStackTraceDepth(context, receiver_ref(receiver)!)!;
             return _cava_optional_64;
         }
         if method_is(method, "fillInStackTrace", "(I)Ljava/lang/Throwable;") {
-            const _cava_optional_63: ?Value = try JavaLangThrowable.fillInStackTrace(context, try receiver_ref(receiver), int_arg(&args, 0));
+            const _cava_optional_63: ?Value = JavaLangThrowable.fillInStackTrace(context, receiver_ref(receiver)!, int_arg(&args, 0))!;
             return _cava_optional_63;
         }
     }
 
     if class.name == "java/lang/Runtime" {
         if method_is(method, "availableProcessors", "()I") {
-            const _cava_optional_62: ?Value = try JavaLangRuntime.availableProcessors(context, try receiver_ref(receiver));
+            const _cava_optional_62: ?Value = JavaLangRuntime.availableProcessors(context, receiver_ref(receiver)!)!;
             return _cava_optional_62;
         }
         if method_is(method, "freeMemory", "()J") {
-            const _cava_optional_61: ?Value = try JavaLangRuntime.freeMemory(context, try receiver_ref(receiver));
+            const _cava_optional_61: ?Value = JavaLangRuntime.freeMemory(context, receiver_ref(receiver)!)!;
             return _cava_optional_61;
         }
         if method_is(method, "totalMemory", "()J") {
-            const _cava_optional_60: ?Value = try JavaLangRuntime.totalMemory(context, try receiver_ref(receiver));
+            const _cava_optional_60: ?Value = JavaLangRuntime.totalMemory(context, receiver_ref(receiver)!)!;
             return _cava_optional_60;
         }
         if method_is(method, "maxMemory", "()J") {
-            const _cava_optional_59: ?Value = try JavaLangRuntime.maxMemory(context, try receiver_ref(receiver));
+            const _cava_optional_59: ?Value = JavaLangRuntime.maxMemory(context, receiver_ref(receiver)!)!;
             return _cava_optional_59;
         }
         if method_is(method, "gc", "()V") {
-            const _cava_optional_58: ?Value = try JavaLangRuntime.gc(context, try receiver_ref(receiver));
+            const _cava_optional_58: ?Value = JavaLangRuntime.gc(context, receiver_ref(receiver)!)!;
             return _cava_optional_58;
         }
     }
 
     if class.name == "java/lang/Shutdown" {
         if method_is(method, "beforeHalt", "()V") {
-            const _cava_optional_57: ?Value = try JavaLangShutdown.beforeHalt(context);
+            const _cava_optional_57: ?Value = JavaLangShutdown.beforeHalt(context)!;
             return _cava_optional_57;
         }
         if method_is(method, "halt0", "(I)V") {
-            const _cava_optional_56: ?Value = try JavaLangShutdown.halt0(context, int_arg(&args, 0));
+            const _cava_optional_56: ?Value = JavaLangShutdown.halt0(context, int_arg(&args, 0))!;
             return _cava_optional_56;
         }
     }
 
     if class.name == "java/lang/ref/Finalizer" {
         if method_is(method, "isFinalizationEnabled", "()Z") {
-            const _cava_optional_55: ?Value = try JavaLangRefFinalizer.isFinalizationEnabled(context);
+            const _cava_optional_55: ?Value = JavaLangRefFinalizer.isFinalizationEnabled(context)!;
             return _cava_optional_55;
         }
         if method_is(method, "reportComplete", "(Ljava/lang/Object;)V") {
-            const _cava_optional_54: ?Value = try JavaLangRefFinalizer.reportComplete(context, ref_arg(&args, 0));
+            const _cava_optional_54: ?Value = JavaLangRefFinalizer.reportComplete(context, ref_arg(&args, 0))!;
             return _cava_optional_54;
         }
     }
 
     if class.name == "java/lang/ref/Reference" {
         if method_is(method, "getAndClearReferencePendingList", "()Ljava/lang/ref/Reference;") {
-            const _cava_optional_53: ?Value = try JavaLangRefReference.getAndClearReferencePendingList(context);
+            const _cava_optional_53: ?Value = JavaLangRefReference.getAndClearReferencePendingList(context)!;
             return _cava_optional_53;
         }
         if method_is(method, "hasReferencePendingList", "()Z") {
-            const _cava_optional_52: ?Value = try JavaLangRefReference.hasReferencePendingList(context);
+            const _cava_optional_52: ?Value = JavaLangRefReference.hasReferencePendingList(context)!;
             return _cava_optional_52;
         }
         if method_is(method, "waitForReferencePendingList", "()V") {
-            const _cava_optional_51: ?Value = try JavaLangRefReference.waitForReferencePendingList(context);
+            const _cava_optional_51: ?Value = JavaLangRefReference.waitForReferencePendingList(context)!;
             return _cava_optional_51;
         }
         if method_is(method, "refersTo0", "(Ljava/lang/Object;)Z") {
-            const _cava_optional_50: ?Value = try JavaLangRefReference.refersTo0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_50: ?Value = JavaLangRefReference.refersTo0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_50;
         }
         if method_is(method, "clear0", "()V") {
-            const _cava_optional_49: ?Value = try JavaLangRefReference.clear0(context, try receiver_ref(receiver));
+            const _cava_optional_49: ?Value = JavaLangRefReference.clear0(context, receiver_ref(receiver)!)!;
             return _cava_optional_49;
         }
     }
 
     if class.name == "sun/reflect/Reflection" {
         if method_is(method, "getCallerClass", "()Ljava/lang/Class;") {
-            const _cava_optional_48: ?Value = try SunReflectReflection.getCallerClass(context, vm);
+            const _cava_optional_48: ?Value = SunReflectReflection.getCallerClass(context, vm)!;
             return _cava_optional_48;
         }
         if method_is(method, "getClassAccessFlags", "(Ljava/lang/Class;)I") {
-            const _cava_optional_47: ?Value = try SunReflectReflection.getClassAccessFlags(context, vm, ref_arg(&args, 0));
+            const _cava_optional_47: ?Value = SunReflectReflection.getClassAccessFlags(context, vm, ref_arg(&args, 0))!;
             return _cava_optional_47;
         }
     }
 
     if class.name == "jdk/internal/reflect/Reflection" {
         if method_is(method, "getCallerClass", "()Ljava/lang/Class;") {
-            const _cava_optional_46: ?Value = try JdkInternalReflectReflection.getCallerClass(context, vm);
+            const _cava_optional_46: ?Value = JdkInternalReflectReflection.getCallerClass(context, vm)!;
             return _cava_optional_46;
         }
         if method_is(method, "getClassAccessFlags", "(Ljava/lang/Class;)I") {
-            const _cava_optional_45: ?Value = try JdkInternalReflectReflection.getClassAccessFlags(context, vm, ref_arg(&args, 0));
+            const _cava_optional_45: ?Value = JdkInternalReflectReflection.getClassAccessFlags(context, vm, ref_arg(&args, 0))!;
             return _cava_optional_45;
         }
     }
 
     if class.name == "java/security/AccessController" {
         if method_is(method, "getStackAccessControlContext", "()Ljava/security/AccessControlContext;") {
-            const _cava_optional_44: ?Value = try JavaSecurityAccessController.getStackAccessControlContext(context);
+            const _cava_optional_44: ?Value = JavaSecurityAccessController.getStackAccessControlContext(context)!;
             return _cava_optional_44;
         }
     }
 
     if class.name == "sun/misc/VM" {
         if method_is(method, "initialize", "()V") {
-            const _cava_optional_43: ?Value = try SunMiscVM.initialize(context);
+            const _cava_optional_43: ?Value = SunMiscVM.initialize(context)!;
             return _cava_optional_43;
         }
     }
 
     if class.name == "sun/misc/Unsafe" {
         if method_is(method, "registerNatives", "()V") {
-            const _cava_optional_42: ?Value = try SunMiscUnsafe.registerNatives(context);
+            const _cava_optional_42: ?Value = SunMiscUnsafe.registerNatives(context)!;
             return _cava_optional_42;
         }
         if method_is(method, "arrayBaseOffset", "(Ljava/lang/Class;)I") {
-            const _cava_optional_41: ?Value = try SunMiscUnsafe.arrayBaseOffset(context, ref_arg(&args, 0));
+            const _cava_optional_41: ?Value = SunMiscUnsafe.arrayBaseOffset(context, ref_arg(&args, 0))!;
             return _cava_optional_41;
         }
         if method_is(method, "arrayIndexScale", "(Ljava/lang/Class;)I") {
-            const _cava_optional_40: ?Value = try SunMiscUnsafe.arrayIndexScale(context, ref_arg(&args, 0));
+            const _cava_optional_40: ?Value = SunMiscUnsafe.arrayIndexScale(context, ref_arg(&args, 0))!;
             return _cava_optional_40;
         }
         if method_is(method, "objectFieldOffset", "(Ljava/lang/reflect/Field;)J") {
-            const _cava_optional_39: ?Value = try SunMiscUnsafe.objectFieldOffset(context, vm, ref_arg(&args, 0));
+            const _cava_optional_39: ?Value = SunMiscUnsafe.objectFieldOffset(context, vm, ref_arg(&args, 0))!;
             return _cava_optional_39;
         }
         if method_is(method, "compareAndSwapInt", "(Ljava/lang/Object;JII)Z") {
-            const _cava_optional_38: ?Value = try SunMiscUnsafe.compareAndSwapInt(context, vm, ref_arg(&args, 0), long_arg(&args, 1), int_arg(&args, 2), int_arg(&args, 3));
+            const _cava_optional_38: ?Value = SunMiscUnsafe.compareAndSwapInt(context, vm, ref_arg(&args, 0), long_arg(&args, 1), int_arg(&args, 2), int_arg(&args, 3))!;
             return _cava_optional_38;
         }
         if method_is(method, "compareAndSwapLong", "(Ljava/lang/Object;JJJ)Z") {
-            const _cava_optional_37: ?Value = try SunMiscUnsafe.compareAndSwapLong(context, ref_arg(&args, 0), long_arg(&args, 1), long_arg(&args, 2), long_arg(&args, 3));
+            const _cava_optional_37: ?Value = SunMiscUnsafe.compareAndSwapLong(context, ref_arg(&args, 0), long_arg(&args, 1), long_arg(&args, 2), long_arg(&args, 3))!;
             return _cava_optional_37;
         }
         if method_is(method, "compareAndSwapObject", "(Ljava/lang/Object;JLjava/lang/Object;Ljava/lang/Object;)Z") {
-            const _cava_optional_36: ?Value = try SunMiscUnsafe.compareAndSwapObject(context, vm, ref_arg(&args, 0), long_arg(&args, 1), ref_arg(&args, 2), ref_arg(&args, 3));
+            const _cava_optional_36: ?Value = SunMiscUnsafe.compareAndSwapObject(context, vm, ref_arg(&args, 0), long_arg(&args, 1), ref_arg(&args, 2), ref_arg(&args, 3))!;
             return _cava_optional_36;
         }
         if method_is(method, "getIntVolatile", "(Ljava/lang/Object;J)I") {
-            const _cava_optional_35: ?Value = try SunMiscUnsafe.getIntVolatile(context, vm, ref_arg(&args, 0), long_arg(&args, 1));
+            const _cava_optional_35: ?Value = SunMiscUnsafe.getIntVolatile(context, vm, ref_arg(&args, 0), long_arg(&args, 1))!;
             return _cava_optional_35;
         }
         if method_is(method, "getObjectVolatile", "(Ljava/lang/Object;J)Ljava/lang/Object;") {
-            const _cava_optional_34: ?Value = try SunMiscUnsafe.getObjectVolatile(context, vm, ref_arg(&args, 0), long_arg(&args, 1));
+            const _cava_optional_34: ?Value = SunMiscUnsafe.getObjectVolatile(context, vm, ref_arg(&args, 0), long_arg(&args, 1))!;
             return _cava_optional_34;
         }
         if method_is(method, "putObjectVolatile", "(Ljava/lang/Object;JLjava/lang/Object;)V") {
-            const _cava_optional_33: ?Value = try SunMiscUnsafe.putObjectVolatile(context, vm, ref_arg(&args, 0), long_arg(&args, 1), ref_arg(&args, 2));
+            const _cava_optional_33: ?Value = SunMiscUnsafe.putObjectVolatile(context, vm, ref_arg(&args, 0), long_arg(&args, 1), ref_arg(&args, 2))!;
             return _cava_optional_33;
         }
         if method_is(method, "allocateMemory", "(J)J") {
-            const _cava_optional_32: ?Value = try SunMiscUnsafe.allocateMemory(context, long_arg(&args, 0));
+            const _cava_optional_32: ?Value = SunMiscUnsafe.allocateMemory(context, long_arg(&args, 0))!;
             return _cava_optional_32;
         }
         if method_is(method, "putLong", "(JJ)V") {
-            const _cava_optional_31: ?Value = try SunMiscUnsafe.putLong(context, long_arg(&args, 0), long_arg(&args, 1));
+            const _cava_optional_31: ?Value = SunMiscUnsafe.putLong(context, long_arg(&args, 0), long_arg(&args, 1))!;
             return _cava_optional_31;
         }
         if method_is(method, "getByte", "(J)B") {
-            const _cava_optional_30: ?Value = try SunMiscUnsafe.getByte(context, long_arg(&args, 0));
+            const _cava_optional_30: ?Value = SunMiscUnsafe.getByte(context, long_arg(&args, 0))!;
             return _cava_optional_30;
         }
         if method_is(method, "freeMemory", "(J)V") {
-            const _cava_optional_29: ?Value = try SunMiscUnsafe.freeMemory(context, long_arg(&args, 0));
+            const _cava_optional_29: ?Value = SunMiscUnsafe.freeMemory(context, long_arg(&args, 0))!;
             return _cava_optional_29;
         }
         if method_is(method, "ensureClassInitialized", "(Ljava/lang/Class;)V") {
-            const _cava_optional_28: ?Value = try SunMiscUnsafe.ensureClassInitialized(context, ref_arg(&args, 0));
+            const _cava_optional_28: ?Value = SunMiscUnsafe.ensureClassInitialized(context, ref_arg(&args, 0))!;
             return _cava_optional_28;
         }
         if method_is(method, "addressSize", "()I") {
-            const _cava_optional_27: ?Value = try SunMiscUnsafe.addressSize(context);
+            const _cava_optional_27: ?Value = SunMiscUnsafe.addressSize(context)!;
             return _cava_optional_27;
         }
     }
 
     if class.name == "java/io/FileDescriptor" {
         if method_is(method, "initIDs", "()V") {
-            const _cava_optional_26: ?Value = try JavaIoFileDescriptor.initIDs(context);
+            const _cava_optional_26: ?Value = JavaIoFileDescriptor.initIDs(context)!;
             return _cava_optional_26;
         }
     }
 
     if class.name == "java/io/PrintStream" {
         if method_is(method, "println", "(Ljava/lang/String;)V") {
-            const _cava_optional_25: ?Value = try java_io_print_stream_println(context, vm, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_25: ?Value = java_io_print_stream_println(context, vm, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_25;
         }
     }
 
     if class.name == "java/io/FileInputStream" {
         if method_is(method, "initIDs", "()V") {
-            const _cava_optional_24: ?Value = try JavaIoFileInputStream.initIDs(context);
+            const _cava_optional_24: ?Value = JavaIoFileInputStream.initIDs(context)!;
             return _cava_optional_24;
         }
     }
 
     if class.name == "java/io/FileOutputStream" {
         if method_is(method, "initIDs", "()V") {
-            const _cava_optional_23: ?Value = try JavaIoFileOutputStream.initIDs(context);
+            const _cava_optional_23: ?Value = JavaIoFileOutputStream.initIDs(context)!;
             return _cava_optional_23;
         }
     }
 
     if class.name == "java/io/UnixFileSystem" {
         if method_is(method, "initIDs", "()V") {
-            const _cava_optional_22: ?Value = try JavaIoUnixFileSystem.initIDs(context);
+            const _cava_optional_22: ?Value = JavaIoUnixFileSystem.initIDs(context)!;
             return _cava_optional_22;
         }
         if method_is(method, "canonicalize0", "(Ljava/lang/String;)Ljava/lang/String;") {
-            const _cava_optional_21: ?Value = try JavaIoUnixFileSystem.canonicalize0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_21: ?Value = JavaIoUnixFileSystem.canonicalize0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_21;
         }
         if method_is(method, "getBooleanAttributes0", "(Ljava/io/File;)I") {
-            const _cava_optional_20: ?Value = try JavaIoUnixFileSystem.getBooleanAttributes0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_20: ?Value = JavaIoUnixFileSystem.getBooleanAttributes0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_20;
         }
         if method_is(method, "checkAccess0", "(Ljava/io/File;I)Z") {
-            const _cava_optional_19: ?Value = try JavaIoUnixFileSystem.checkAccess0(context, try receiver_ref(receiver), ref_arg(&args, 0), int_arg(&args, 1));
+            const _cava_optional_19: ?Value = JavaIoUnixFileSystem.checkAccess0(context, receiver_ref(receiver)!, ref_arg(&args, 0), int_arg(&args, 1))!;
             return _cava_optional_19;
         }
         if method_is(method, "getLastModifiedTime0", "(Ljava/io/File;)J") {
-            const _cava_optional_18: ?Value = try JavaIoUnixFileSystem.getLastModifiedTime0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_18: ?Value = JavaIoUnixFileSystem.getLastModifiedTime0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_18;
         }
         if method_is(method, "getLength0", "(Ljava/io/File;)J") {
-            const _cava_optional_17: ?Value = try JavaIoUnixFileSystem.getLength0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_17: ?Value = JavaIoUnixFileSystem.getLength0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_17;
         }
         if method_is(method, "setPermission0", "(Ljava/io/File;IZZ)Z") {
-            const _cava_optional_16: ?Value = try JavaIoUnixFileSystem.setPermission0(context, try receiver_ref(receiver), ref_arg(&args, 0), int_arg(&args, 1), int_arg(&args, 2), int_arg(&args, 3));
+            const _cava_optional_16: ?Value = JavaIoUnixFileSystem.setPermission0(context, receiver_ref(receiver)!, ref_arg(&args, 0), int_arg(&args, 1), int_arg(&args, 2), int_arg(&args, 3))!;
             return _cava_optional_16;
         }
         if method_is(method, "createFileExclusively0", "(Ljava/lang/String;)Z") {
-            const _cava_optional_15: ?Value = try JavaIoUnixFileSystem.createFileExclusively0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_15: ?Value = JavaIoUnixFileSystem.createFileExclusively0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_15;
         }
         if method_is(method, "delete0", "(Ljava/io/File;)Z") {
-            const _cava_optional_14: ?Value = try JavaIoUnixFileSystem.delete0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_14: ?Value = JavaIoUnixFileSystem.delete0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_14;
         }
         if method_is(method, "list0", "(Ljava/io/File;)[Ljava/lang/String;") {
-            const _cava_optional_13: ?Value = try JavaIoUnixFileSystem.list0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_13: ?Value = JavaIoUnixFileSystem.list0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_13;
         }
         if method_is(method, "createDirectory0", "(Ljava/io/File;)Z") {
-            const _cava_optional_12: ?Value = try JavaIoUnixFileSystem.createDirectory0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_12: ?Value = JavaIoUnixFileSystem.createDirectory0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_12;
         }
         if method_is(method, "rename0", "(Ljava/io/File;Ljava/io/File;)Z") {
-            const _cava_optional_11: ?Value = try JavaIoUnixFileSystem.rename0(context, try receiver_ref(receiver), ref_arg(&args, 0), ref_arg(&args, 1));
+            const _cava_optional_11: ?Value = JavaIoUnixFileSystem.rename0(context, receiver_ref(receiver)!, ref_arg(&args, 0), ref_arg(&args, 1))!;
             return _cava_optional_11;
         }
         if method_is(method, "setLastModifiedTime0", "(Ljava/io/File;J)Z") {
-            const _cava_optional_10: ?Value = try JavaIoUnixFileSystem.setLastModifiedTime0(context, try receiver_ref(receiver), ref_arg(&args, 0), long_arg(&args, 1));
+            const _cava_optional_10: ?Value = JavaIoUnixFileSystem.setLastModifiedTime0(context, receiver_ref(receiver)!, ref_arg(&args, 0), long_arg(&args, 1))!;
             return _cava_optional_10;
         }
         if method_is(method, "setReadOnly0", "(Ljava/io/File;)Z") {
-            const _cava_optional_9: ?Value = try JavaIoUnixFileSystem.setReadOnly0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_9: ?Value = JavaIoUnixFileSystem.setReadOnly0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_9;
         }
         if method_is(method, "getSpace0", "(Ljava/io/File;I)J") {
-            const _cava_optional_8: ?Value = try JavaIoUnixFileSystem.getSpace0(context, try receiver_ref(receiver), ref_arg(&args, 0), int_arg(&args, 1));
+            const _cava_optional_8: ?Value = JavaIoUnixFileSystem.getSpace0(context, receiver_ref(receiver)!, ref_arg(&args, 0), int_arg(&args, 1))!;
             return _cava_optional_8;
         }
         if method_is(method, "getNameMax0", "(Ljava/lang/String;)J") {
-            const _cava_optional_7: ?Value = try JavaIoUnixFileSystem.getNameMax0(context, try receiver_ref(receiver), ref_arg(&args, 0));
+            const _cava_optional_7: ?Value = JavaIoUnixFileSystem.getNameMax0(context, receiver_ref(receiver)!, ref_arg(&args, 0))!;
             return _cava_optional_7;
         }
     }
 
     if class.name == "java/util/concurrent/atomic/AtomicLong" {
         if method_is(method, "VMSupportsCS8", "()Z") {
-            const _cava_optional_6: ?Value = try JavaUtilConcurrentAtomicAtomicLong.VMSupportsCS8(context);
+            const _cava_optional_6: ?Value = JavaUtilConcurrentAtomicAtomicLong.VMSupportsCS8(context)!;
             return _cava_optional_6;
         }
     }
 
     if class.name == "java/util/zip/ZipFile" {
         if method_is(method, "initIDs", "()V") {
-            const _cava_optional_5: ?Value = try JavaUtilZipZipFile.initIDs(context);
+            const _cava_optional_5: ?Value = JavaUtilZipZipFile.initIDs(context)!;
             return _cava_optional_5;
         }
     }

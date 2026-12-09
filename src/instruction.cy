@@ -7,7 +7,7 @@ import { VM } from .vm;
 import { new_vm } from .vm;
 import { execute_native_method } from .native;
 import { Class, Field, InstructionError, Method, Reference, ReferenceKind, Value, array_component_descriptor, byte_buffer, class_access_flags, field_access_flags, method_access_flags, method_argument_count, null_ref, reference_array_component_descriptor, reference_array_descriptor } from .types;
-import { env_get } from std.process;
+import { Env } from std.process;
 
 pub enum Opcode: i32 {
     unsupported = 256,
@@ -239,7 +239,7 @@ pub fn constant_class_name(context: &Context, index: u16): string ! InstructionE
         throw InstructionError.invalid_constant;
     }
     return switch context.constant_pool[index as usize] {
-        .class_ref(name_index) => try constant_utf8(context, name_index);
+        .class_ref(name_index) => constant_utf8(context, name_index)!;
         _ => throw InstructionError.invalid_constant;
     };
 }
@@ -269,7 +269,7 @@ pub fn find_class_index_by_constant(context: &Context, vm: &VM, index: u16): usi
         throw InstructionError.invalid_constant;
     }
     return switch context.constant_pool[name_index as usize] {
-        .utf8(name) => try vm.resolve_class_index(name.clone());
+        .utf8(name) => vm.resolve_class_index(name.clone())!;
         _ => throw InstructionError.invalid_constant;
     };
 }
@@ -289,8 +289,8 @@ fn find_field_index_by_constants(class: &Class, context: &Context, name_index: u
     var index: usize = 0;
     while index < class.fields.len() {
         const field = &class.fields[index];
-        const name_matches = try constant_utf8_equals(context, name_index, field.name);
-        const descriptor_matches = try constant_utf8_equals(context, descriptor_index, field.descriptor);
+        const name_matches = constant_utf8_equals(context, name_index, field.name)!;
+        const descriptor_matches = constant_utf8_equals(context, descriptor_index, field.descriptor)!;
         if name_matches and descriptor_matches {
             return index;
         }
@@ -311,7 +311,7 @@ fn find_field_in_hierarchy(context: &Context, vm: &VM, class_index: usize, name_
         if class.super_class == "" {
             throw InstructionError.invalid_constant;
         }
-        current_index = try vm.resolve_class_index(class.super_class.clone());
+        current_index = vm.resolve_class_index(class.super_class.clone())!;
     }
     throw InstructionError.invalid_constant;
 }
@@ -327,7 +327,7 @@ pub fn find_field_by_name_in_hierarchy(context: &Context, vm: &VM, class_index: 
         if class.super_class == "" {
             throw InstructionError.invalid_constant;
         }
-        current_index = try vm.resolve_class_index(class.super_class.clone());
+        current_index = vm.resolve_class_index(class.super_class.clone())!;
     }
     throw InstructionError.invalid_constant;
 }
@@ -348,8 +348,8 @@ fn find_static_method_index_by_constants(class: &Class, context: &Context, name_
     var index: usize = 0;
     while index < class.methods.len() {
         const method = &class.methods[index];
-        const name_matches = try constant_utf8_equals(context, name_index, method.name);
-        const descriptor_matches = try constant_utf8_equals(context, descriptor_index, method.descriptor);
+        const name_matches = constant_utf8_equals(context, name_index, method.name)!;
+        const descriptor_matches = constant_utf8_equals(context, descriptor_index, method.descriptor)!;
         if method.is_static() and name_matches and descriptor_matches {
             return index;
         }
@@ -362,8 +362,8 @@ fn find_instance_method_index_by_constants(class: &Class, context: &Context, nam
     var index: usize = 0;
     while index < class.methods.len() {
         const method = &class.methods[index];
-        const name_matches = try constant_utf8_equals(context, name_index, method.name);
-        const descriptor_matches = try constant_utf8_equals(context, descriptor_index, method.descriptor);
+        const name_matches = constant_utf8_equals(context, name_index, method.name)!;
+        const descriptor_matches = constant_utf8_equals(context, descriptor_index, method.descriptor)!;
         if not method.is_static() and name_matches and descriptor_matches {
             return index;
         }
@@ -387,7 +387,7 @@ fn find_static_method_index_in_hierarchy(context: &Context, vm: &VM, class_index
         if class.super_class == "" {
             throw InstructionError.invalid_constant;
         }
-        current_index = try vm.resolve_class_index(class.super_class.clone());
+        current_index = vm.resolve_class_index(class.super_class.clone())!;
     }
     throw InstructionError.invalid_constant;
 }
@@ -407,7 +407,7 @@ fn find_instance_method_index_in_hierarchy(context: &Context, vm: &VM, class_ind
         if class.super_class == "" {
             throw InstructionError.invalid_constant;
         }
-        current_index = try vm.resolve_class_index(class.super_class.clone());
+        current_index = vm.resolve_class_index(class.super_class.clone())!;
     }
     throw InstructionError.invalid_constant;
 }
@@ -453,7 +453,7 @@ pub fn find_instance_method_by_name_in_hierarchy(context: &Context, vm: &VM, cla
         if class.super_class == "" {
             throw InstructionError.invalid_constant;
         }
-        current_index = try vm.resolve_class_index(class.super_class.clone());
+        current_index = vm.resolve_class_index(class.super_class.clone())!;
     }
     throw InstructionError.invalid_constant;
 }
@@ -486,7 +486,7 @@ pub fn resolve_field(context: &Context, vm: &VM, index: u16): Field ! Instructio
         _ => throw InstructionError.invalid_constant;
     }
 
-    const actual_class_index = try find_class_index_by_constant(context, vm, class_index);
+    const actual_class_index = find_class_index_by_constant(context, vm, class_index)!;
     return find_field_in_hierarchy(context, vm, actual_class_index, name_index, descriptor_index);
 }
 
@@ -518,7 +518,7 @@ pub fn resolve_static_method(context: &Context, vm: &VM, index: u16): ResolvedMe
         _ => throw InstructionError.invalid_constant;
     }
 
-    const actual_class_index = try find_class_index_by_constant(context, vm, class_index);
+    const actual_class_index = find_class_index_by_constant(context, vm, class_index)!;
     return find_static_method_index_in_hierarchy(context, vm, actual_class_index, name_index, descriptor_index);
 }
 
@@ -550,7 +550,7 @@ pub fn resolve_instance_method(context: &Context, vm: &VM, index: u16): Resolved
         _ => throw InstructionError.invalid_constant;
     }
 
-    const actual_class_index = try find_class_index_by_constant(context, vm, class_index);
+    const actual_class_index = find_class_index_by_constant(context, vm, class_index)!;
     return find_instance_method_index_in_hierarchy(context, vm, actual_class_index, name_index, descriptor_index);
 }
 
@@ -582,7 +582,7 @@ pub fn resolve_interface_method(context: &Context, vm: &VM, index: u16): Resolve
         _ => throw InstructionError.invalid_constant;
     }
 
-    const actual_class_index = try find_class_index_by_constant(context, vm, class_index);
+    const actual_class_index = find_class_index_by_constant(context, vm, class_index)!;
     return find_interface_method_index_in_hierarchy(context, vm, actual_class_index, name_index, descriptor_index);
 }
 
@@ -733,27 +733,27 @@ fn load_constant(context: &Context, vm: &VM, index: u16, wide: bool): void ! Ins
     const constant = context.constant_pool[index as usize];
     if wide {
         switch constant {
-            .long(bits) => context.frame.push(.long_value(wide_bits(bits) as! i64));
-            .double(bits) => context.frame.push(.double_value(wide_bits(bits) as! f64));
+            .long(bits) => context.frame.push(.long_value(wide_bits(bits) as~ i64));
+            .double(bits) => context.frame.push(.double_value(wide_bits(bits) as~ f64));
             _ => throw InstructionError.invalid_constant;
         }
         return;
     }
 
     switch constant {
-        .integer(bits) => context.frame.push(.int_value(bits as! i32));
-        .float(bits) => context.frame.push(.float_value(bits as! f32));
+        .integer(bits) => context.frame.push(.int_value(bits as~ i32));
+        .float(bits) => context.frame.push(.float_value(bits as~ f32));
         .class_ref(name_index) => {
-            try load_class_constant(context, vm, index, name_index);
+            load_class_constant(context, vm, index, name_index)!;
         }
         .string_ref(utf8_index) => {
-            try load_string_constant(context, vm, utf8_index);
+            load_string_constant(context, vm, utf8_index)!;
         }
         .method_type(descriptor_index) => {
-            try load_method_type_constant(context, vm, descriptor_index);
+            load_method_type_constant(context, vm, descriptor_index)!;
         }
         .method_handle(handle) => {
-            try load_method_handle_constant(context, vm, handle);
+            load_method_handle_constant(context, vm, handle)!;
         }
         _ => throw InstructionError.invalid_constant;
     }
@@ -762,8 +762,8 @@ fn load_constant(context: &Context, vm: &VM, index: u16, wide: bool): void ! Ins
 
 fn load_class_constant(context: &Context, vm: &VM, constant_index: u16, name_index: u16): void ! InstructionError {
     const ignored = name_index;
-    const target_class_index = try find_class_index_by_constant(context, vm, constant_index);
-    const class_class_index = try vm.resolve_class_index("java/lang/Class");
+    const target_class_index = find_class_index_by_constant(context, vm, constant_index)!;
+    const class_class_index = vm.resolve_class_index("java/lang/Class")!;
     var classes = vm.method_area.classes[..];
     const class_class = &classes[class_class_index];
     const target_class = &classes[target_class_index];
@@ -790,7 +790,7 @@ fn load_string_constant(context: &Context, vm: &VM, utf8_index: u16): void ! Ins
     const ignored_class = vm.method_area.resolve_class("java/lang/String") catch (problem) {
         throw InstructionError.invalid_constant;
     };
-    const reference = try vm.allocate_java_string(value);
+    const reference = vm.allocate_java_string(value)!;
     context.frame.push(.ref_value(reference));
     return;
 }
@@ -808,7 +808,7 @@ fn load_method_type_constant(context: &Context, vm: &VM, descriptor_index: u16):
         _ => throw InstructionError.invalid_constant;
     }
 
-    const method_type_class_index = try vm.resolve_class_index("java/lang/invoke/MethodType");
+    const method_type_class_index = vm.resolve_class_index("java/lang/invoke/MethodType")!;
     var classes = vm.method_area.classes[..];
     const reference = vm.heap.intern_method_type(method_type_class_index, &classes[method_type_class_index], descriptor);
     context.frame.push(.ref_value(reference));
@@ -823,7 +823,7 @@ fn load_method_handle_constant(context: &Context, vm: &VM, handle: ConstantMetho
         throw InstructionError.invalid_constant;
     }
 
-    const method_handle_class_index = try vm.resolve_class_index("java/lang/invoke/MethodHandle");
+    const method_handle_class_index = vm.resolve_class_index("java/lang/invoke/MethodHandle")!;
     var classes = vm.method_area.classes[..];
     const reference = vm.heap.intern_method_handle(method_handle_class_index, &classes[method_handle_class_index], handle.reference_kind, handle.reference_index);
     context.frame.push(.ref_value(reference));
@@ -1441,7 +1441,7 @@ fn bastore(context: &Context, vm: &VM): void ! InstructionError {
             }
             .byte_value => {
                 const low_bits: u8 = (raw & 255) as u8;
-                if vm.heap.set_element(reference, index as usize, .byte_value(low_bits as! i8)) {
+                if vm.heap.set_element(reference, index as usize, .byte_value(low_bits as~ i8)) {
                     return;
                 }
             }
@@ -1462,7 +1462,7 @@ fn castore(context: &Context, vm: &VM): void ! InstructionError {
 fn sastore(context: &Context, vm: &VM): void ! InstructionError {
     const value = expect_int(context.frame.pop());
     const low_bits: u16 = (value & 65535) as u16;
-    store_array_value(context, vm, .short_value(low_bits as! i16));
+    store_array_value(context, vm, .short_value(low_bits as~ i16));
     return;
 }
 
@@ -1670,16 +1670,16 @@ fn lshr(context: &Context): void ! InstructionError {
 fn iushr(context: &Context): void ! InstructionError {
     const value2 = expect_int(context.frame.pop());
     const value1 = expect_int(context.frame.pop());
-    const bits: u32 = value1 as! u32;
-    push_int(context, (bits >> (value2 & 31)) as! i32);
+    const bits: u32 = value1 as~ u32;
+    push_int(context, (bits >> (value2 & 31)) as~ i32);
     return;
 }
 
 fn lushr(context: &Context): void ! InstructionError {
     const value2 = expect_int(context.frame.pop());
     const value1 = expect_long(context.frame.pop());
-    const bits: u64 = value1 as! u64;
-    context.frame.push(.long_value((bits >> (value2 & 63)) as! i64));
+    const bits: u64 = value1 as~ u64;
+    context.frame.push(.long_value((bits >> (value2 & 63)) as~ i64));
     return;
 }
 
@@ -1755,7 +1755,7 @@ fn i2d(context: &Context): void ! InstructionError {
 fn l2i(context: &Context): void ! InstructionError {
     const value = expect_long(context.frame.pop());
     const low_bits: u32 = (value & 4294967295) as u32;
-    push_int(context, low_bits as! i32);
+    push_int(context, low_bits as~ i32);
     return;
 }
 
@@ -1867,7 +1867,7 @@ fn d2f(context: &Context): void ! InstructionError {
 fn i2b(context: &Context): void ! InstructionError {
     const value = expect_int(context.frame.pop());
     const low_bits: u8 = (value & 255) as u8;
-    push_int(context, (low_bits as! i8) as i32);
+    push_int(context, (low_bits as~ i8) as i32);
     return;
 }
 
@@ -1881,7 +1881,7 @@ fn i2c(context: &Context): void ! InstructionError {
 fn i2s(context: &Context): void ! InstructionError {
     const value = expect_int(context.frame.pop());
     const low_bits: u16 = (value & 65535) as u16;
-    push_int(context, (low_bits as! i16) as i32);
+    push_int(context, (low_bits as~ i16) as i32);
     return;
 }
 
@@ -2255,7 +2255,7 @@ pub fn invoke_privileged_action(context: &Context, vm: &VM, action: Reference): 
     }
     var frame = new_frame(action_class_index, run_method_index, classes[action_class_index].methods[run_method_index].max_locals, classes[action_class_index].methods[run_method_index].max_stack);
     frame.store(0, .ref_value(action));
-    const result = try execute_child_method_frame(context, vm, action_class_index, run_method_index, frame, context.constant_pool);
+    const result = execute_child_method_frame(context, vm, action_class_index, run_method_index, frame, context.constant_pool)!;
     switch result {
         .return_value(value) => {
             const _cava_optional_4: ?Value = value;
@@ -2276,7 +2276,7 @@ fn invoke_instance_method_direct(context: &Context, vm: &VM, receiver: Reference
         throw InstructionError.invalid_constant;
     }
 
-    const target = try find_instance_method_by_name_in_hierarchy(context, vm, receiver_class_index, name, descriptor);
+    const target = find_instance_method_by_name_in_hierarchy(context, vm, receiver_class_index, name, descriptor)!;
     var classes = vm.method_area.classes[..];
     const target_class = &classes[target.class_index];
     var target_methods = target_class.methods[..];
@@ -2296,7 +2296,7 @@ fn invoke_instance_method_direct(context: &Context, vm: &VM, receiver: Reference
         argument_index = argument_index + 1;
     }
 
-    const result = try execute_child_method_frame(context, vm, target.class_index, target.method_index, frame, context.constant_pool);
+    const result = execute_child_method_frame(context, vm, target.class_index, target.method_index, frame, context.constant_pool)!;
     switch result {
         .return_value(value) => {
             const _cava_optional_3: ?Value = value;
@@ -2320,7 +2320,7 @@ fn find_class_object_index_instruction(context: &Context, vm: &VM, class_object:
 }
 
 fn get_instance_field_by_name(context: &Context, vm: &VM, reference: Reference, class_index: usize, name: string, descriptor: string): Value ! InstructionError {
-    const field = try find_field_by_name_in_hierarchy(context, vm, class_index, name, descriptor, false);
+    const field = find_field_by_name_in_hierarchy(context, vm, class_index, name, descriptor, false)!;
     if field_runtime_slot(vm, reference, field) is slot {
         if vm.heap.get_field(reference, slot) is value {
             return value;
@@ -2335,8 +2335,8 @@ fn java_string_bytes_instruction(context: &Context, vm: &VM, reference: Referenc
         const bytes = value.value.clone();
         return bytes;
     }
-    const string_class_index = try vm.resolve_class_index("java/lang/String");
-    const value_field = try get_instance_field_by_name(context, vm, reference, string_class_index, "value", "[C");
+    const string_class_index = vm.resolve_class_index("java/lang/String")!;
+    const value_field = get_instance_field_by_name(context, vm, reference, string_class_index, "value", "[C")!;
     switch value_field {
         .ref_value(chars_reference) => {
             if vm.heap.array_length(chars_reference) is length {
@@ -2364,12 +2364,12 @@ fn java_string_bytes_instruction(context: &Context, vm: &VM, reference: Referenc
 }
 
 pub fn invoke_reflect_constructor(context: &Context, vm: &VM, constructor: Reference, args_array: Reference): ?Value ! InstructionError {
-    const constructor_class_index = try vm.resolve_class_index("java/lang/reflect/Constructor");
-    const clazz_value = try get_instance_field_by_name(context, vm, constructor, constructor_class_index, "clazz", "Ljava/lang/Class;");
-    const signature_value = try get_instance_field_by_name(context, vm, constructor, constructor_class_index, "signature", "Ljava/lang/String;");
+    const constructor_class_index = vm.resolve_class_index("java/lang/reflect/Constructor")!;
+    const clazz_value = get_instance_field_by_name(context, vm, constructor, constructor_class_index, "clazz", "Ljava/lang/Class;")!;
+    const signature_value = get_instance_field_by_name(context, vm, constructor, constructor_class_index, "signature", "Ljava/lang/String;")!;
     const clazz_reference = expect_ref(clazz_value);
     const signature_reference = expect_ref(signature_value);
-    var descriptor_bytes = try java_string_bytes_instruction(context, vm, signature_reference);
+    var descriptor_bytes = java_string_bytes_instruction(context, vm, signature_reference)!;
     var target_class_index: usize = 0;
     if find_class_object_index_instruction(context, vm, clazz_reference) is actual_target_class_index {
         target_class_index = actual_target_class_index;
@@ -2404,7 +2404,7 @@ pub fn invoke_reflect_constructor(context: &Context, vm: &VM, constructor: Refer
             }
         }
     }
-    const result = try execute_child_method_frame(context, vm, target_class_index, constructor_method_index, frame, target_class.constant_pool[..]);
+    const result = execute_child_method_frame(context, vm, target_class_index, constructor_method_index, frame, target_class.constant_pool[..])!;
     switch result {
         .return_value => {
             const out: Value = .ref_value(object);
@@ -2417,81 +2417,81 @@ pub fn invoke_reflect_constructor(context: &Context, vm: &VM, constructor: Refer
 
 fn set_java_system_property(context: &Context, vm: &VM, properties: Reference, key: string, value: string): void ! InstructionError {
     var arguments: List<Value> = [];
-    const ignored_string_index = try vm.resolve_class_index("java/lang/String");
-    const key_reference = try vm.allocate_java_string(key.bytes());
-    const value_reference = try vm.allocate_java_string(value.bytes());
+    const ignored_string_index = vm.resolve_class_index("java/lang/String")!;
+    const key_reference = vm.allocate_java_string(key.bytes())!;
+    const value_reference = vm.allocate_java_string(value.bytes())!;
     arguments.push(.ref_value(key_reference));
     arguments.push(.ref_value(value_reference));
-    const result = try invoke_instance_method_direct(context, vm, properties, "setProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;", &arguments);
+    const result = invoke_instance_method_direct(context, vm, properties, "setProperty", "(Ljava/lang/String;Ljava/lang/String;)Ljava/lang/Object;", &arguments)!;
     const ignored = result;
     return;
 }
 
 pub fn initialize_java_system_properties(context: &Context, vm: &VM, properties: Reference): ?Value ! InstructionError {
-    try set_java_system_property(context, vm, properties, "java.version", "1.8.0_152-ea");
-    try set_java_system_property(context, vm, properties, "java.home", "");
-    try set_java_system_property(context, vm, properties, "java.specification.name", "Java Platform API Specification");
-    try set_java_system_property(context, vm, properties, "java.specification.version", "1.8");
-    try set_java_system_property(context, vm, properties, "java.specification.vendor", "Oracle Corporation");
-    try set_java_system_property(context, vm, properties, "java.vendor", "Oracle Corporation");
-    try set_java_system_property(context, vm, properties, "java.vendor.url", "http://java.oracle.com/");
-    try set_java_system_property(context, vm, properties, "java.vendor.url.bug", "http://bugreport.sun.com/bugreport/");
-    try set_java_system_property(context, vm, properties, "java.vm.name", "Zava 64-Bit VM");
-    try set_java_system_property(context, vm, properties, "java.vm.version", "1.0.0");
-    try set_java_system_property(context, vm, properties, "java.vm.vendor", "Chao Yang");
-    try set_java_system_property(context, vm, properties, "java.vm.info", "mixed mode");
-    try set_java_system_property(context, vm, properties, "java.vm.specification.name", "Java Virtual Machine Specification");
-    try set_java_system_property(context, vm, properties, "java.vm.specification.version", "1.8");
-    try set_java_system_property(context, vm, properties, "java.vm.specification.vendor", "Oracle Corporation");
-    try set_java_system_property(context, vm, properties, "java.runtime.name", "Java(TM) SE Runtime Environment");
-    try set_java_system_property(context, vm, properties, "java.runtime.version", "1.8.0_152-ea-b05");
-    try set_java_system_property(context, vm, properties, "java.class.version", "52.0");
-    try set_java_system_property(context, vm, properties, "java.class.path", "src/classes;jdk/classes");
-    try set_java_system_property(context, vm, properties, "java.io.tmpdir", "/var/tmp");
-    try set_java_system_property(context, vm, properties, "java.library.path", "");
-    try set_java_system_property(context, vm, properties, "java.ext.dirs", "");
-    try set_java_system_property(context, vm, properties, "java.endorsed.dirs", "");
-    try set_java_system_property(context, vm, properties, "java.awt.graphicsenv", "sun.awt.CGraphicsEnvironment");
-    try set_java_system_property(context, vm, properties, "java.awt.printerjob", "sun.lwawt.macosx.CPrinterJob");
-    try set_java_system_property(context, vm, properties, "awt.toolkit", "sun.lwawt.macosx.LWCToolkit");
-    try set_java_system_property(context, vm, properties, "path.separator", ":");
-    try set_java_system_property(context, vm, properties, "line.separator", "\n");
-    try set_java_system_property(context, vm, properties, "file.separator", "/");
-    try set_java_system_property(context, vm, properties, "file.encoding", "UTF-8");
-    try set_java_system_property(context, vm, properties, "file.encoding.pkg", "sun.io");
-    try set_java_system_property(context, vm, properties, "sun.stdout.encoding", "UTF-8");
-    try set_java_system_property(context, vm, properties, "sun.stderr.encoding", "UTF-8");
-    try set_java_system_property(context, vm, properties, "os.name", "Mac OS X");
-    try set_java_system_property(context, vm, properties, "os.arch", "x86_64");
-    try set_java_system_property(context, vm, properties, "os.version", "10.12.5");
-    try set_java_system_property(context, vm, properties, "user.name", "");
-    try set_java_system_property(context, vm, properties, "user.home", "");
-    try set_java_system_property(context, vm, properties, "user.country", "US");
-    try set_java_system_property(context, vm, properties, "user.language", "en");
-    try set_java_system_property(context, vm, properties, "user.timezone", "");
-    try set_java_system_property(context, vm, properties, "user.dir", "");
-    try set_java_system_property(context, vm, properties, "sun.java.launcher", "SUN_STANDARD");
-    try set_java_system_property(context, vm, properties, "sun.java.command", "");
-    try set_java_system_property(context, vm, properties, "sun.boot.library.path", "");
-    try set_java_system_property(context, vm, properties, "sun.boot.class.path", "");
-    try set_java_system_property(context, vm, properties, "sun.os.patch.level", "unknown");
-    try set_java_system_property(context, vm, properties, "sun.jnu.encoding", "UTF-8");
-    try set_java_system_property(context, vm, properties, "sun.management.compiler", "HotSpot 64-Bit Tiered Compilers");
-    try set_java_system_property(context, vm, properties, "sun.arch.data.model", "64");
-    try set_java_system_property(context, vm, properties, "sun.cpu.endian", "little");
-    try set_java_system_property(context, vm, properties, "sun.io.unicode.encoding", "UnicodeBig");
-    try set_java_system_property(context, vm, properties, "sun.cpu.isalist", "");
-    try set_java_system_property(context, vm, properties, "http.nonProxyHosts", "local|*.local|169.254/16|*.169.254/16");
-    try set_java_system_property(context, vm, properties, "ftp.nonProxyHosts", "local|*.local|169.254/16|*.169.254/16");
-    try set_java_system_property(context, vm, properties, "socksNonProxyHosts", "local|*.local|169.254/16|*.169.254/16");
-    try set_java_system_property(context, vm, properties, "gopherProxySet", "false");
+    set_java_system_property(context, vm, properties, "java.version", "1.8.0_152-ea")!;
+    set_java_system_property(context, vm, properties, "java.home", "")!;
+    set_java_system_property(context, vm, properties, "java.specification.name", "Java Platform API Specification")!;
+    set_java_system_property(context, vm, properties, "java.specification.version", "1.8")!;
+    set_java_system_property(context, vm, properties, "java.specification.vendor", "Oracle Corporation")!;
+    set_java_system_property(context, vm, properties, "java.vendor", "Oracle Corporation")!;
+    set_java_system_property(context, vm, properties, "java.vendor.url", "http://java.oracle.com/")!;
+    set_java_system_property(context, vm, properties, "java.vendor.url.bug", "http://bugreport.sun.com/bugreport/")!;
+    set_java_system_property(context, vm, properties, "java.vm.name", "Zava 64-Bit VM")!;
+    set_java_system_property(context, vm, properties, "java.vm.version", "1.0.0")!;
+    set_java_system_property(context, vm, properties, "java.vm.vendor", "Chao Yang")!;
+    set_java_system_property(context, vm, properties, "java.vm.info", "mixed mode")!;
+    set_java_system_property(context, vm, properties, "java.vm.specification.name", "Java Virtual Machine Specification")!;
+    set_java_system_property(context, vm, properties, "java.vm.specification.version", "1.8")!;
+    set_java_system_property(context, vm, properties, "java.vm.specification.vendor", "Oracle Corporation")!;
+    set_java_system_property(context, vm, properties, "java.runtime.name", "Java(TM) SE Runtime Environment")!;
+    set_java_system_property(context, vm, properties, "java.runtime.version", "1.8.0_152-ea-b05")!;
+    set_java_system_property(context, vm, properties, "java.class.version", "52.0")!;
+    set_java_system_property(context, vm, properties, "java.class.path", "src/classes;jdk/classes")!;
+    set_java_system_property(context, vm, properties, "java.io.tmpdir", "/var/tmp")!;
+    set_java_system_property(context, vm, properties, "java.library.path", "")!;
+    set_java_system_property(context, vm, properties, "java.ext.dirs", "")!;
+    set_java_system_property(context, vm, properties, "java.endorsed.dirs", "")!;
+    set_java_system_property(context, vm, properties, "java.awt.graphicsenv", "sun.awt.CGraphicsEnvironment")!;
+    set_java_system_property(context, vm, properties, "java.awt.printerjob", "sun.lwawt.macosx.CPrinterJob")!;
+    set_java_system_property(context, vm, properties, "awt.toolkit", "sun.lwawt.macosx.LWCToolkit")!;
+    set_java_system_property(context, vm, properties, "path.separator", ":")!;
+    set_java_system_property(context, vm, properties, "line.separator", "\n")!;
+    set_java_system_property(context, vm, properties, "file.separator", "/")!;
+    set_java_system_property(context, vm, properties, "file.encoding", "UTF-8")!;
+    set_java_system_property(context, vm, properties, "file.encoding.pkg", "sun.io")!;
+    set_java_system_property(context, vm, properties, "sun.stdout.encoding", "UTF-8")!;
+    set_java_system_property(context, vm, properties, "sun.stderr.encoding", "UTF-8")!;
+    set_java_system_property(context, vm, properties, "os.name", "Mac OS X")!;
+    set_java_system_property(context, vm, properties, "os.arch", "x86_64")!;
+    set_java_system_property(context, vm, properties, "os.version", "10.12.5")!;
+    set_java_system_property(context, vm, properties, "user.name", "")!;
+    set_java_system_property(context, vm, properties, "user.home", "")!;
+    set_java_system_property(context, vm, properties, "user.country", "US")!;
+    set_java_system_property(context, vm, properties, "user.language", "en")!;
+    set_java_system_property(context, vm, properties, "user.timezone", "")!;
+    set_java_system_property(context, vm, properties, "user.dir", "")!;
+    set_java_system_property(context, vm, properties, "sun.java.launcher", "SUN_STANDARD")!;
+    set_java_system_property(context, vm, properties, "sun.java.command", "")!;
+    set_java_system_property(context, vm, properties, "sun.boot.library.path", "")!;
+    set_java_system_property(context, vm, properties, "sun.boot.class.path", "")!;
+    set_java_system_property(context, vm, properties, "sun.os.patch.level", "unknown")!;
+    set_java_system_property(context, vm, properties, "sun.jnu.encoding", "UTF-8")!;
+    set_java_system_property(context, vm, properties, "sun.management.compiler", "HotSpot 64-Bit Tiered Compilers")!;
+    set_java_system_property(context, vm, properties, "sun.arch.data.model", "64")!;
+    set_java_system_property(context, vm, properties, "sun.cpu.endian", "little")!;
+    set_java_system_property(context, vm, properties, "sun.io.unicode.encoding", "UnicodeBig")!;
+    set_java_system_property(context, vm, properties, "sun.cpu.isalist", "")!;
+    set_java_system_property(context, vm, properties, "http.nonProxyHosts", "local|*.local|169.254/16|*.169.254/16")!;
+    set_java_system_property(context, vm, properties, "ftp.nonProxyHosts", "local|*.local|169.254/16|*.169.254/16")!;
+    set_java_system_property(context, vm, properties, "socksNonProxyHosts", "local|*.local|169.254/16|*.169.254/16")!;
+    set_java_system_property(context, vm, properties, "gopherProxySet", "false")!;
     const out: Value = .ref_value(properties);
     const _cava_optional_1: ?Value = out;
     return _cava_optional_1;
 }
 
 fn invoke_static(context: &Context, vm: &VM): void ! InstructionError {
-    const resolved = try resolve_static_method(context, vm, context.read_u2());
+    const resolved = resolve_static_method(context, vm, context.read_u2())!;
     var classes = vm.method_area.classes[..];
     var class = &classes[resolved.class_index];
     var methods = class.methods[..];
@@ -2500,7 +2500,7 @@ fn invoke_static(context: &Context, vm: &VM): void ! InstructionError {
         throw InstructionError.unsupported_opcode;
     }
 
-    const argument_count = try method_argument_count(method.descriptor);
+    const argument_count = method_argument_count(method.descriptor)!;
     var arguments: List<Value> = [];
     var index: usize = 0;
     while index < argument_count {
@@ -2508,7 +2508,7 @@ fn invoke_static(context: &Context, vm: &VM): void ! InstructionError {
         index = index + 1;
     }
     if method.name != "<clinit>" {
-        try initialize_static_class(context, vm, resolved.class_index);
+        initialize_static_class(context, vm, resolved.class_index)!;
     }
     var active_classes = vm.method_area.classes[..];
     const active_class = &active_classes[resolved.class_index];
@@ -2517,7 +2517,7 @@ fn invoke_static(context: &Context, vm: &VM): void ! InstructionError {
 
     if active_method.is_native() {
         const native_args = native_arguments(arguments);
-        const value = try execute_native_method(context, vm, resolved.class_index, resolved.method_index, none, native_args);
+        const value = execute_native_method(context, vm, resolved.class_index, resolved.method_index, none, native_args)!;
         if value is actual {
             context.frame.push(actual);
         }
@@ -2534,13 +2534,13 @@ fn invoke_static(context: &Context, vm: &VM): void ! InstructionError {
         }
         drop arguments;
 
-        const result = try execute_child_method_frame(context, vm, resolved.class_index, resolved.method_index, frame, context.constant_pool);
+        const result = execute_child_method_frame(context, vm, resolved.class_index, resolved.method_index, frame, context.constant_pool)!;
         return apply_method_result(context, vm, result);
     }
 }
 
 fn invoke_special(context: &Context, vm: &VM): void ! InstructionError {
-    const resolved = try resolve_instance_method(context, vm, context.read_u2());
+    const resolved = resolve_instance_method(context, vm, context.read_u2())!;
     var classes = vm.method_area.classes[..];
     const class = &classes[resolved.class_index];
     var methods = class.methods[..];
@@ -2549,7 +2549,7 @@ fn invoke_special(context: &Context, vm: &VM): void ! InstructionError {
         throw InstructionError.unsupported_opcode;
     }
 
-    const argument_count = try method_argument_count(method.descriptor);
+    const argument_count = method_argument_count(method.descriptor)!;
     var arguments: List<Value> = [];
     var index: usize = 0;
     while index < argument_count {
@@ -2564,7 +2564,7 @@ fn invoke_special(context: &Context, vm: &VM): void ! InstructionError {
 
     if method.is_native() {
         const native_args = native_arguments(arguments);
-        const value = try execute_native_method(context, vm, resolved.class_index, resolved.method_index, receiver, native_args);
+        const value = execute_native_method(context, vm, resolved.class_index, resolved.method_index, receiver, native_args)!;
         if value is actual {
             context.frame.push(actual);
         }
@@ -2582,18 +2582,18 @@ fn invoke_special(context: &Context, vm: &VM): void ! InstructionError {
         }
         drop arguments;
 
-        const result = try execute_child_method_frame(context, vm, resolved.class_index, resolved.method_index, frame, context.constant_pool);
+        const result = execute_child_method_frame(context, vm, resolved.class_index, resolved.method_index, frame, context.constant_pool)!;
         return apply_method_result(context, vm, result);
     }
 }
 
 fn invoke_virtual(context: &Context, vm: &VM): void ! InstructionError {
-    const declared = try resolve_instance_method(context, vm, context.read_u2());
+    const declared = resolve_instance_method(context, vm, context.read_u2())!;
     var classes = vm.method_area.classes[..];
     const declared_class = &classes[declared.class_index];
     var declared_methods = declared_class.methods[..];
     const declared_method = &declared_methods[declared.method_index];
-    const argument_count = try method_argument_count(declared_method.descriptor);
+    const argument_count = method_argument_count(declared_method.descriptor)!;
     var arguments: List<Value> = [];
     var index: usize = 0;
     while index < argument_count {
@@ -2642,7 +2642,7 @@ fn invoke_virtual(context: &Context, vm: &VM): void ! InstructionError {
         }
         if target_name == "getClass" and target_descriptor == "()Ljava/lang/Class;" {
             const native_args: List<Value> = [];
-            const value = try execute_native_method(context, vm, declared.class_index, declared.method_index, receiver, native_args);
+            const value = execute_native_method(context, vm, declared.class_index, declared.method_index, receiver, native_args)!;
             if value is actual {
                 context.frame.push(actual);
             }
@@ -2655,7 +2655,7 @@ fn invoke_virtual(context: &Context, vm: &VM): void ! InstructionError {
     } else {
         throw InstructionError.invalid_constant;
     }
-    const target = try find_instance_method_by_name_in_hierarchy(context, vm, receiver_class_index, target_name.clone(), target_descriptor.clone());
+    const target = find_instance_method_by_name_in_hierarchy(context, vm, receiver_class_index, target_name.clone(), target_descriptor.clone())!;
     const target_class = &classes[target.class_index];
     var target_methods = target_class.methods[..];
     const target_method = &target_methods[target.method_index];
@@ -2665,7 +2665,7 @@ fn invoke_virtual(context: &Context, vm: &VM): void ! InstructionError {
 
     if target_method.is_native() {
         const native_args = native_arguments(arguments);
-        const value = try execute_native_method(context, vm, target.class_index, target.method_index, receiver, native_args);
+        const value = execute_native_method(context, vm, target.class_index, target.method_index, receiver, native_args)!;
         if value is actual {
             context.frame.push(actual);
         }
@@ -2683,13 +2683,13 @@ fn invoke_virtual(context: &Context, vm: &VM): void ! InstructionError {
         }
         drop arguments;
 
-        const result = try execute_child_method_frame(context, vm, target.class_index, target.method_index, frame, context.constant_pool);
+        const result = execute_child_method_frame(context, vm, target.class_index, target.method_index, frame, context.constant_pool)!;
         return apply_method_result(context, vm, result);
     }
 }
 
 fn invoke_interface(context: &Context, vm: &VM): void ! InstructionError {
-    const declared = try resolve_interface_method(context, vm, context.read_u2());
+    const declared = resolve_interface_method(context, vm, context.read_u2())!;
     const count = context.read_u1();
     const zero = context.read_u1();
     if count == 0 or zero != 0 {
@@ -2700,7 +2700,7 @@ fn invoke_interface(context: &Context, vm: &VM): void ! InstructionError {
     const declared_class = &classes[declared.class_index];
     var declared_methods = declared_class.methods[..];
     const declared_method = &declared_methods[declared.method_index];
-    const argument_count = try method_argument_count(declared_method.descriptor);
+    const argument_count = method_argument_count(declared_method.descriptor)!;
     var arguments: List<Value> = [];
     var index: usize = 0;
     while index < argument_count {
@@ -2720,7 +2720,7 @@ fn invoke_interface(context: &Context, vm: &VM): void ! InstructionError {
     }
     const target_name = declared_method.name.clone();
     const target_descriptor = declared_method.descriptor.clone();
-    const target = try find_instance_method_by_name_in_hierarchy(context, vm, receiver_class_index, target_name.clone(), target_descriptor.clone());
+    const target = find_instance_method_by_name_in_hierarchy(context, vm, receiver_class_index, target_name.clone(), target_descriptor.clone())!;
     const target_class = &classes[target.class_index];
     var target_methods = target_class.methods[..];
     const target_method = &target_methods[target.method_index];
@@ -2730,7 +2730,7 @@ fn invoke_interface(context: &Context, vm: &VM): void ! InstructionError {
 
     if target_method.is_native() {
         const native_args = native_arguments(arguments);
-        const value = try execute_native_method(context, vm, target.class_index, target.method_index, receiver, native_args);
+        const value = execute_native_method(context, vm, target.class_index, target.method_index, receiver, native_args)!;
         if value is actual {
             context.frame.push(actual);
         }
@@ -2748,27 +2748,27 @@ fn invoke_interface(context: &Context, vm: &VM): void ! InstructionError {
         }
         drop arguments;
 
-        const result = try execute_child_method_frame(context, vm, target.class_index, target.method_index, frame, context.constant_pool);
+        const result = execute_child_method_frame(context, vm, target.class_index, target.method_index, frame, context.constant_pool)!;
         return apply_method_result(context, vm, result);
     }
 }
 
 fn new_(context: &Context, vm: &VM): void ! InstructionError {
-    const class_index = try find_class_index_by_constant(context, vm, context.read_u2());
+    const class_index = find_class_index_by_constant(context, vm, context.read_u2())!;
     var classes = vm.method_area.classes[..];
-    try initialize_static_class(context, vm, class_index);
+    initialize_static_class(context, vm, class_index)!;
     const reference = vm.heap.allocate_object_with_hierarchy(class_index, classes);
     context.frame.push(.ref_value(reference));
     return;
 }
 
 fn getstatic(context: &Context, vm: &VM): void ! InstructionError {
-    const field = try resolve_field(context, vm, context.read_u2());
+    const field = resolve_field(context, vm, context.read_u2())!;
     if not field.is_static() {
         throw InstructionError.invalid_constant;
     }
-    const class_index = try vm.resolve_class_index(field.class_name.clone());
-    try initialize_static_class(context, vm, class_index);
+    const class_index = vm.resolve_class_index(field.class_name.clone())!;
+    initialize_static_class(context, vm, class_index)!;
     const slot = field.slot as usize;
     var classes = vm.method_area.classes[..];
     var class = &classes[class_index];
@@ -2803,7 +2803,7 @@ fn initialize_static_class(context: &Context, vm: &VM, class_index: usize): void
         runtime.initializers.finish(class_index, true);
         return;
     }
-    try initialize_static_class_body(context, vm, class_index);
+    initialize_static_class_body(context, vm, class_index)!;
     return;
 }
 
@@ -2819,7 +2819,7 @@ fn initialize_static_class_body(context: &Context, vm: &VM, class_index: usize):
     const class_name = class.name.clone();
     if class.super_class.len() > 0 {
         if find_loaded_class_index(classes, class.super_class.clone()) is super_index {
-            try initialize_static_class(context, vm, super_index);
+            initialize_static_class(context, vm, super_index)!;
         }
     }
     var active_classes = vm.method_area.classes[..];
@@ -2828,17 +2828,17 @@ fn initialize_static_class_body(context: &Context, vm: &VM, class_index: usize):
     if active_class.method_index("<clinit>", "()V", true) is clinit_index_value {
         const clinit_index = clinit_index_value as usize;
         var frame = new_frame(class_index, clinit_index, active_class.methods[clinit_index].max_locals, active_class.methods[clinit_index].max_stack);
-        const result = try execute_child_method_frame(context, vm, class_index, clinit_index, frame, active_class.constant_pool[..]);
+        const result = execute_child_method_frame(context, vm, class_index, clinit_index, frame, active_class.constant_pool[..])!;
         switch result {
             .return_value => {}
             .exception => throw InstructionError.invalid_constant;
         }
     }
     if class_name == "java/lang/System" {
-        try initialize_system_static_fields(context, vm, class_index);
+        initialize_system_static_fields(context, vm, class_index)!;
     }
     if class_name == "sun/misc/VM" {
-        try initialize_vm_static_fields(context, vm, class_index);
+        initialize_vm_static_fields(context, vm, class_index)!;
     }
     return;
 }
@@ -2851,10 +2851,10 @@ fn initialize_system_static_fields(context: &Context, vm: &VM, system_index: usi
         return;
     }
 
-    const print_stream_index = try vm.resolve_class_index("java/io/PrintStream");
+    const print_stream_index = vm.resolve_class_index("java/io/PrintStream")!;
     classes = vm.method_area.classes[..];
     const reference = vm.heap.allocate_object_with_hierarchy(print_stream_index, classes);
-    const output_stream_index = try vm.resolve_class_index("java/io/OutputStream");
+    const output_stream_index = vm.resolve_class_index("java/io/OutputStream")!;
     classes = vm.method_area.classes[..];
     const output_reference = vm.heap.allocate_object_with_hierarchy(output_stream_index, classes);
     const ignored_set = vm.heap.set_field(reference, 0, .ref_value(output_reference));
@@ -2883,7 +2883,7 @@ fn initialize_vm_static_fields(context: &Context, vm: &VM, vm_index: usize): voi
                     return;
                 }
                 if vm.heap.object_class_index(props_reference) is props_class_index {
-                    const count_field = try find_field_by_name_in_hierarchy(context, vm, props_class_index, "count", "I", false);
+                    const count_field = find_field_by_name_in_hierarchy(context, vm, props_class_index, "count", "I", false)!;
                     if field_runtime_slot(vm, props_reference, count_field) is count_slot {
                         const ignored_set = vm.heap.set_field(props_reference, count_slot, .int_value(1));
                     }
@@ -2896,12 +2896,12 @@ fn initialize_vm_static_fields(context: &Context, vm: &VM, vm_index: usize): voi
 }
 
 fn putstatic(context: &Context, vm: &VM): void ! InstructionError {
-    const field = try resolve_field(context, vm, context.read_u2());
+    const field = resolve_field(context, vm, context.read_u2())!;
     if not field.is_static() {
         throw InstructionError.invalid_constant;
     }
-    const class_index = try vm.resolve_class_index(field.class_name.clone());
-    try initialize_static_class(context, vm, class_index);
+    const class_index = vm.resolve_class_index(field.class_name.clone())!;
+    initialize_static_class(context, vm, class_index)!;
     const slot = field.slot as usize;
     var classes = vm.method_area.classes[..];
     var class = &classes[class_index];
@@ -2914,7 +2914,7 @@ fn putstatic(context: &Context, vm: &VM): void ! InstructionError {
 }
 
 fn getfield(context: &Context, vm: &VM): void ! InstructionError {
-    const field = try resolve_field(context, vm, context.read_u2());
+    const field = resolve_field(context, vm, context.read_u2())!;
     if field.is_static() {
         throw InstructionError.invalid_constant;
     }
@@ -2939,7 +2939,7 @@ fn getfield(context: &Context, vm: &VM): void ! InstructionError {
 }
 
 fn putfield(context: &Context, vm: &VM): void ! InstructionError {
-    const field = try resolve_field(context, vm, context.read_u2());
+    const field = resolve_field(context, vm, context.read_u2())!;
     if field.is_static() {
         throw InstructionError.invalid_constant;
     }
@@ -2966,7 +2966,7 @@ fn athrow(context: &Context, vm: &VM): void ! InstructionError {
     if reference.is_null() {
         assert(false);
     }
-    if not (try dispatch_exception(context, vm, reference)) {
+    if not (dispatch_exception(context, vm, reference)!) {
         context.frame.throw_exception(reference);
     }
     return;
@@ -3000,7 +3000,7 @@ fn newarray(context: &Context, vm: &VM): void ! InstructionError {
 }
 
 fn anewarray(context: &Context, vm: &VM): void ! InstructionError {
-    const class_name = try constant_class_name(context, context.read_u2());
+    const class_name = constant_class_name(context, context.read_u2())!;
     const count = expect_int(context.frame.pop());
     if count < 0 {
         assert(false);
@@ -3015,7 +3015,7 @@ fn anewarray(context: &Context, vm: &VM): void ! InstructionError {
 }
 
 fn checkcast(context: &Context, vm: &VM): void ! InstructionError {
-    const expected_class_index = try find_class_index_by_constant(context, vm, context.read_u2());
+    const expected_class_index = find_class_index_by_constant(context, vm, context.read_u2())!;
     const reference = expect_ref(context.frame.pop());
     if reference.is_null() {
         context.frame.push(.ref_value(reference));
@@ -3042,7 +3042,7 @@ fn checkcast(context: &Context, vm: &VM): void ! InstructionError {
 }
 
 fn instanceof(context: &Context, vm: &VM): void ! InstructionError {
-    const expected_class_index = try find_class_index_by_constant(context, vm, context.read_u2());
+    const expected_class_index = find_class_index_by_constant(context, vm, context.read_u2())!;
     const reference = expect_ref(context.frame.pop());
     if reference.is_null() {
         push_int(context, 0);
@@ -3103,7 +3103,7 @@ fn allocate_multi_array(context: &Context, vm: &VM, descriptor: string, counts: 
 }
 
 fn multianewarray(context: &Context, vm: &VM): void ! InstructionError {
-    const descriptor = try constant_class_name(context, context.read_u2());
+    const descriptor = constant_class_name(context, context.read_u2())!;
     const dimensions = context.read_u1();
     if dimensions == 0 {
         throw InstructionError.invalid_constant;
@@ -4988,7 +4988,7 @@ fn execute_frame_unavailable(context: &Context): void ! InstructionError {
 }
 
 fn execute_frame_registered(context: &Context, vm: &VM): void ! InstructionError {
-    const instruction = try fetch(context.code[context.frame.pc as usize]);
+    const instruction = fetch(context.code[context.frame.pc as usize])!;
     if instruction.is_local {
         const execute = instruction.local_execute;
         return execute(context);
@@ -5003,7 +5003,7 @@ pub fn execute_frame_next(context: &Context, class_name: string, method_name: st
         if instruction.is_local {
             const execute = instruction.local_execute;
             trace_frame_instruction(context, class_name, method_name, instruction);
-            try execute(context);
+            execute(context)!;
             finish_instruction(context, pc, instruction.length);
             return true;
         }
@@ -5038,7 +5038,7 @@ pub fn execute_array_next(context: &Context, class_name: string, method_name: st
         return false;
     }
     if context.runtime is runtime {
-        trace_frame_instruction(context, class_name, method_name, try fetch(opcode));
+        trace_frame_instruction(context, class_name, method_name, fetch(opcode)!);
         if opcode == 190 {
             const reference = expect_ref(context.frame.pop());
             if runtime.arrays.length(reference) is length {
@@ -5111,7 +5111,7 @@ pub fn execute_array_next(context: &Context, class_name: string, method_name: st
                                     value = .boolean_value((raw & 1) as u8);
                                 }
                                 .byte_value => {
-                                    value = .byte_value(((raw & 255) as u8) as! i8);
+                                    value = .byte_value(((raw & 255) as u8) as~ i8);
                                 }
                                 _ => unreachable;
                             }
@@ -5123,7 +5123,7 @@ pub fn execute_array_next(context: &Context, class_name: string, method_name: st
                         value = .char_value((expect_int(value) & 65535) as u16);
                     }
                     86 => {
-                        value = .short_value(((expect_int(value) & 65535) as u16) as! i16);
+                        value = .short_value(((expect_int(value) & 65535) as u16) as~ i16);
                     }
                     _ => unreachable;
                 }
@@ -5152,7 +5152,7 @@ pub fn execute_next(context: &Context, vm: &VM): void ! InstructionError {
     }
 
     const execute = instruction.execute;
-    try execute(context, vm);
+    execute(context, vm)!;
 
     finish_instruction(context, pc, instruction.length);
     return;
@@ -5225,7 +5225,8 @@ pub fn print_instruction_error_context(context: &Context, vm: &VM, error_value: 
 }
 
 fn instruction_trace_enabled(): bool {
-    if env_get("CAVA_TRACE") is value {
+    var env = Env.load() catch (problem) { return false; };
+    if env["CAVA_TRACE"] is value {
         const enabled = value != "" and value != "0";
         return enabled;
     }
@@ -5468,7 +5469,7 @@ pub fn execute_method(method: &Method): FrameResult ! InstructionError {
     };
 
     while context.frame.pc < method.code_len {
-        try execute_next(&context, &vm);
+        execute_next(&context, &vm)!;
         if context.frame.result is result {
             const out = result;
             vm.clear();

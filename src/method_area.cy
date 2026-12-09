@@ -348,7 +348,7 @@ pub struct MethodArea {
     }
 
     pub fn resolve_class_ref(self: &MethodArea, classfile: &ClassFile, constant_index: u16): usize ! ClassfileError {
-        const name = try classfile.class_name(constant_index);
+        const name = classfile.class_name(constant_index)!;
         var resolved: ?usize = none;
         if name != "" {
             if name.bytes()[0] == '[' {
@@ -368,7 +368,7 @@ pub struct MethodArea {
     }
 
     pub fn resolve_field_ref(self: &MethodArea, classfile: &ClassFile, constant_index: u16): ResolvedFieldRef ! ClassfileError {
-        const member = try classfile.member_ref(constant_index);
+        const member = classfile.member_ref(constant_index)!;
         var resolved: ?ResolvedFieldRef = none;
         if self.find_class_index(member.class_name.clone()) is class_index {
             if self.field_index(class_index, member.name.clone(), member.descriptor.clone()) is field_index {
@@ -386,7 +386,7 @@ pub struct MethodArea {
     }
 
     pub fn resolve_method_ref(self: &MethodArea, classfile: &ClassFile, constant_index: u16): ResolvedMethodRef ! ClassfileError {
-        const member = try classfile.member_ref(constant_index);
+        const member = classfile.member_ref(constant_index)!;
         var resolved: ?ResolvedMethodRef = none;
         if self.find_class_index(member.class_name.clone()) is class_index {
             if self.method_index(class_index, member.name.clone(), member.descriptor.clone()) is method_index_value {
@@ -419,14 +419,14 @@ pub struct MethodArea {
     }
 
     pub fn define_class(self: &MethodArea, classfile: &ClassFile): usize ! ClassfileError {
-        const name = try classfile.class_name(classfile.this_class);
+        const name = classfile.class_name(classfile.this_class)!;
         if self.find_class_index(name.clone()) is existing {
             return existing;
         }
 
         self.symbols.add(name.clone());
         drop name;
-        var class = try derive_class(classfile);
+        var class = derive_class(classfile)!;
         class.constant_pool = classfile.clone_constant_pool();
         self.classes.push(class);
         const index = self.classes.len() - 1;
@@ -435,15 +435,15 @@ pub struct MethodArea {
 
     pub fn load_class_from_bytes(self: &MethodArea, data: []const u8): usize ! ClassfileError {
         var classfile = new_classfile();
-        try parse_classfile(data, &classfile);
-        const name = try classfile.class_name(classfile.this_class);
+        parse_classfile(data, &classfile)!;
+        const name = classfile.class_name(classfile.this_class)!;
         if self.find_class_index(name.clone()) is existing {
             return existing;
         }
 
         self.symbols.add(name.clone());
         drop name;
-        var class = try derive_class(&classfile);
+        var class = derive_class(&classfile)!;
         class.constant_pool = classfile.clone_constant_pool();
         self.classes.push(class);
         return self.classes.len() - 1;
@@ -1045,24 +1045,24 @@ fn empty_code_info(): CodeInfo {
 }
 
 fn apply_code_attribute_info(classfile: &ClassFile, name_index: u16, raw: []const u8, info: &CodeInfo): void ! ClassfileError {
-    const name = try classfile.utf8(name_index);
+    const name = classfile.utf8(name_index)!;
     var reader = ByteReader.init(raw);
     const is_line_number_table = name == "LineNumberTable";
     const is_local_variable_table = name == "LocalVariableTable";
     if is_line_number_table {
-        const count = try reader.read_u2();
+        const count = reader.read_u2()!;
         info.line_number_count = info.line_number_count + (count as u32);
-        try reader.skip((count as usize) * 4);
+        reader.skip((count as usize) * 4)!;
     } else if is_local_variable_table {
-        const count = try reader.read_u2();
+        const count = reader.read_u2()!;
         info.local_var_count = info.local_var_count + (count as u32);
-        try reader.skip((count as usize) * 10);
+        reader.skip((count as usize) * 10)!;
     }
     return;
 }
 
 fn code_info_from_attribute(classfile: &ClassFile, name_index: u16, raw: []const u8): CodeInfo ! ClassfileError {
-    const name = try classfile.utf8(name_index);
+    const name = classfile.utf8(name_index)!;
     const is_code = name == "Code";
     drop name;
     if not is_code {
@@ -1071,21 +1071,21 @@ fn code_info_from_attribute(classfile: &ClassFile, name_index: u16, raw: []const
     }
 
     var reader = ByteReader.init(raw);
-    const max_stack = try reader.read_u2();
-    const max_locals = try reader.read_u2();
-    const code_len = try reader.read_u4();
+    const max_stack = reader.read_u2()!;
+    const max_locals = reader.read_u2()!;
+    const code_len = reader.read_u4()!;
     const code_start = reader.offset;
     const code = byte_buffer(raw[code_start..code_start + (code_len as usize)]);
-    try reader.skip(code_len as usize);
-    const exception_count = try reader.read_u2();
+    reader.skip(code_len as usize)!;
+    const exception_count = reader.read_u2()!;
     var exception_handlers: List<ExceptionHandler> = [];
     var exception_index: usize = 0;
     while exception_index < exception_count as usize {
         exception_handlers.push(ExceptionHandler {
-            start_pc: try reader.read_u2(),
-            end_pc: try reader.read_u2(),
-            handle_pc: try reader.read_u2(),
-            catch_type: try reader.read_u2(),
+            start_pc: reader.read_u2()!,
+            end_pc: reader.read_u2()!,
+            handle_pc: reader.read_u2()!,
+            catch_type: reader.read_u2()!,
         });
         exception_index = exception_index + 1;
     }
@@ -1099,13 +1099,13 @@ fn code_info_from_attribute(classfile: &ClassFile, name_index: u16, raw: []const
         local_var_count: 0,
         line_number_count: 0,
     };
-    const attributes_count = try reader.read_u2();
+    const attributes_count = reader.read_u2()!;
     var index: usize = 0;
     while index < attributes_count as usize {
-        const nested_name_index = try reader.read_u2();
-        const nested_length = try reader.read_u4();
-        const nested_raw = try reader.read_bytes(nested_length as usize);
-        try apply_code_attribute_info(classfile, nested_name_index, nested_raw[..], &out);
+        const nested_name_index = reader.read_u2()!;
+        const nested_length = reader.read_u4()!;
+        const nested_raw = reader.read_bytes(nested_length as usize)!;
+        apply_code_attribute_info(classfile, nested_name_index, nested_raw[..], &out)!;
         index = index + 1;
     }
     return out;
@@ -1115,7 +1115,7 @@ fn member_code_info(classfile: &ClassFile, attributes: []AttributeInfo): CodeInf
     var out = empty_code_info();
     var index: usize = 0;
     while index < attributes.len() {
-        const current = try code_info_from_attribute(classfile, attributes[index].name_index, attributes[index].raw[..]);
+        const current = code_info_from_attribute(classfile, attributes[index].name_index, attributes[index].raw[..])!;
         if current.code_len != 0 or current.max_stack != 0 or current.max_locals != 0 {
             return current;
         }
@@ -1160,7 +1160,7 @@ fn derive_fields(classfile: &ClassFile, class_name: string): List<Field>!Classfi
     const field_infos = classfile.fields[..];
     var index: usize = 0;
     while index < field_infos.len() {
-        const descriptor = try classfile.utf8(field_infos[index].descriptor_index);
+        const descriptor = classfile.utf8(field_infos[index].descriptor_index)!;
         const access_flags = field_infos[index].access_flags;
         const is_static = (access_flags & 8) != 0;
         var slot: u16 = instance_slot;
@@ -1173,7 +1173,7 @@ fn derive_fields(classfile: &ClassFile, class_name: string): List<Field>!Classfi
         fields.push(Field {
             class_name: class_name,
             access_flags: field_access_flags(access_flags),
-            name: try classfile.utf8(field_infos[index].name_index),
+            name: classfile.utf8(field_infos[index].name_index)!,
             descriptor: descriptor,
             index: index as u16,
             slot: slot,
@@ -1213,11 +1213,11 @@ fn derive_source_file(classfile: &ClassFile): string ! ClassfileError {
     const attributes = classfile.attributes[..];
     var index: usize = 0;
     while index < attributes.len() {
-        const name = try classfile.utf8(attributes[index].name_index);
+        const name = classfile.utf8(attributes[index].name_index)!;
         if name == "SourceFile" {
             var reader = ByteReader.init(attributes[index].raw[..]);
-            const source_file_index = try reader.read_u2();
-            const out = try classfile.utf8(source_file_index);
+            const source_file_index = reader.read_u2()!;
+            const out = classfile.utf8(source_file_index)!;
             return out;
         }
         index = index + 1;
@@ -1230,10 +1230,10 @@ fn derive_methods(classfile: &ClassFile, class_name: string): List<Method>!Class
     const method_infos = classfile.methods[..];
     var index: usize = 0;
     while index < method_infos.len() {
-        const descriptor = try classfile.utf8(method_infos[index].descriptor_index);
+        const descriptor = classfile.utf8(method_infos[index].descriptor_index)!;
         const parameter_count = method_parameter_count(descriptor) as u32;
         const return_descriptor = method_return_descriptor(descriptor);
-        const code = try member_code_info(classfile, method_infos[index].attributes[..]);
+        const code = member_code_info(classfile, method_infos[index].attributes[..])!;
         const method_code = byte_buffer(code.code[..]);
         var exception_handlers: List<ExceptionHandler> = [];
         if code.exception_count != 0 {
@@ -1242,7 +1242,7 @@ fn derive_methods(classfile: &ClassFile, class_name: string): List<Method>!Class
         methods.push(Method {
             class_name: class_name,
             access_flags: method_access_flags(method_infos[index].access_flags),
-            name: try classfile.utf8(method_infos[index].name_index),
+            name: classfile.utf8(method_infos[index].name_index)!,
             descriptor: descriptor,
             code: method_code,
             max_stack: code.max_stack,
@@ -1261,14 +1261,14 @@ fn derive_methods(classfile: &ClassFile, class_name: string): List<Method>!Class
 }
 
 pub fn derive_class(classfile: &ClassFile): Class ! ClassfileError {
-    const class_name = try classfile.class_name(classfile.this_class);
-    var fields = try derive_fields(classfile, class_name);
-    var methods = try derive_methods(classfile, class_name);
+    const class_name = classfile.class_name(classfile.this_class)!;
+    var fields = derive_fields(classfile, class_name)!;
+    var methods = derive_methods(classfile, class_name)!;
     var interfaces: List<string> = [];
-    try derive_interfaces_into(classfile, &interfaces);
+    derive_interfaces_into(classfile, &interfaces)!;
     var super_class = "";
     if classfile.super_class != 0 {
-        super_class = try classfile.class_name(classfile.super_class);
+        super_class = classfile.class_name(classfile.super_class)!;
     }
     const instance_vars = instance_var_count(&fields);
     const static_vars = derive_static_vars(&fields);
@@ -1283,7 +1283,7 @@ pub fn derive_class(classfile: &ClassFile): Class ! ClassfileError {
         constant_pool: [],
         instance_vars: instance_vars,
         static_vars: static_vars,
-        source_file: try derive_source_file(classfile),
+        source_file: derive_source_file(classfile)!,
         is_array: false,
         component_type: "",
         element_type: "",

@@ -42,7 +42,7 @@ import {
     reference_array_component_descriptor,
     reference_array_descriptor
 } from .types;
-import { env_get } from std.process;
+import { Env } from std.process;
 import {
     Opcode,
     Instruction,

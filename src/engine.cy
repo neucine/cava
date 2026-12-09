@@ -224,7 +224,7 @@ fn handler_matches(context: &Context, vm: &VM, handler: ExceptionHandler, except
     } else {
         throw InstructionError.invalid_constant;
     }
-    const catch_class_index = try find_class_index_by_constant(context, vm, handler.catch_type);
+    const catch_class_index = find_class_index_by_constant(context, vm, handler.catch_type)!;
     return class_matches(vm.method_area.classes[..], exception_class_index, catch_class_index);
 }
 
@@ -242,7 +242,7 @@ pub fn dispatch_exception(context: &Context, vm: &VM, exception: Reference): boo
     while index < classes[context.class_index].methods[context.method_index].exception_handlers.len() {
         const handler = classes[context.class_index].methods[context.method_index].exception_handlers[index];
         if pc >= handler.start_pc and pc < handler.end_pc {
-            if try handler_matches(context, vm, handler, exception) {
+            if handler_matches(context, vm, handler, exception)! {
                 context.frame.clear();
                 context.frame.push(.ref_value(exception));
                 context.frame.pc = handler.handle_pc as u32;
@@ -264,7 +264,7 @@ pub fn apply_method_result(context: &Context, vm: &VM, result: FrameResult): voi
             }
         }
         .exception(reference) => {
-            if not (try dispatch_exception(context, vm, reference)) {
+            if not (dispatch_exception(context, vm, reference)!) {
                 context.frame.throw_exception(reference);
             }
         }
@@ -282,9 +282,9 @@ fn execute_shared_step(vm: &VM, context: &Context): ?InstructionError {
 
 fn execute_parallel_context(context: &Context, runtime: &const Runtime, class_name: string, method_name: string): FrameResult ! InstructionError {
     while context.frame.pc < context.code.len() as u32 {
-        var handled = try execute_frame_next(context, class_name, method_name);
+        var handled = execute_frame_next(context, class_name, method_name)!;
         if not handled {
-            handled = try execute_array_next(context, class_name, method_name);
+            handled = execute_array_next(context, class_name, method_name)!;
         }
         if not handled {
             const step = runtime.state.with_result<&Context, ?InstructionError>(context, execute_shared_step) catch (status) {
@@ -308,9 +308,9 @@ fn execute_method_frame_with_context(runtime: ?Runtime, vm: &VM, class_index: us
     if method.is_synchronized() and not method.is_static() and active_frame.local_vars.len() > 0 {
         receiver = expect_ref_for_engine(active_frame.load(0));
     }
-    const monitor = try enter_method_monitor(runtime, vm, class_index, method_index, receiver);
+    const monitor = enter_method_monitor(runtime, vm, class_index, method_index, receiver)!;
     const result = execute_method_frame_body(runtime, vm, class_index, method_index, active_frame, constant_pool);
-    try exit_method_monitor(vm, monitor);
+    exit_method_monitor(vm, monitor)!;
     return result;
 }
 
@@ -355,7 +355,7 @@ fn execute_method_frame_body(runtime: ?Runtime, vm: &VM, class_index: usize, met
         const descriptor = method.descriptor;
         if method_name == "write" and descriptor == "(Ljava/lang/String;)V" {
             const value = frame.load(1);
-            try vm.print_java_string(expect_ref_for_engine(value), false);
+            vm.print_java_string(expect_ref_for_engine(value), false)!;
             frame.clear_all();
             const completed_4: FrameResult = .return_value(none);
             return completed_4;
@@ -422,7 +422,7 @@ pub fn execute_method_area_with_vm(vm: &VM, class_index: usize, method_index: us
         const args_reference = vm.heap.allocate_array(args_class_index, "Ljava/lang/String;".bytes(), java_args.len());
         var arg_index: usize = 0;
         while arg_index < java_args.len() {
-            const arg_reference = try vm.allocate_java_string(java_args[arg_index].bytes());
+            const arg_reference = vm.allocate_java_string(java_args[arg_index].bytes())!;
             const ignored_set = vm.heap.set_element(args_reference, arg_index, .ref_value(arg_reference));
             arg_index = arg_index + 1;
         }
@@ -440,7 +440,7 @@ pub fn execute_method_area_with_runtime(runtime: Runtime, vm: &VM, class_index: 
         const args_reference = vm.heap.allocate_array(args_class_index, "Ljava/lang/String;".bytes(), java_args.len());
         var arg_index: usize = 0;
         while arg_index < java_args.len() {
-            const arg_reference = try vm.allocate_java_string(java_args[arg_index].bytes());
+            const arg_reference = vm.allocate_java_string(java_args[arg_index].bytes())!;
             const ignored_set = vm.heap.set_element(args_reference, arg_index, .ref_value(arg_reference));
             arg_index = arg_index + 1;
         }

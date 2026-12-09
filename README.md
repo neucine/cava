@@ -55,7 +55,7 @@ If Cyna has a language, runtime, library, or tooling limitation that prevents a 
 
 ## Testing
 
-Cava requires Cyna 0.5.3
+Cava requires Cyna 0.8.0.
 
 Cava tests live beside their production modules as `src/*.test.cy` files.
 Each test file explicitly imports its sibling module and is compiled as an

@@ -34,7 +34,7 @@ pub struct VM {
     }
 
     pub fn allocate_java_string(self: &VM, value: []const u8): Reference ! InstructionError {
-        const string_class_index = try self.resolve_class_index("java/lang/String");
+        const string_class_index = self.resolve_class_index("java/lang/String")!;
         var classes = self.method_area.classes[..];
         if self.heap.interned_string_reference(value) is existing_reference {
             return existing_reference;
@@ -69,7 +69,7 @@ pub struct VM {
     }
 
     pub fn print_java_string(self: &VM, reference: Reference, newline: bool): void ! InstructionError {
-        const string_class_index = try self.resolve_class_index("java/lang/String");
+        const string_class_index = self.resolve_class_index("java/lang/String")!;
         var classes = self.method_area.classes[..];
         if classes[string_class_index].field_index("value", "[C", false) is value_field_index {
             const slot = classes[string_class_index].fields[value_field_index].slot;
