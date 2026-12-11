@@ -1,6 +1,6 @@
 import { AttributeInfo, ByteReader, ClassFile, ClassfileError, Constant, ConstantMemberRef, ConstantNameAndType, MemberInfo, new_classfile, parse_classfile } from .classfile;
 import { Class, ExceptionHandler, Field, Method, Reference, Value, byte_buffer, class_access_flags, default_value, field_access_flags, method_access_flags, null_ref } from .types;
-import { FsError, read_bytes } from std.fs;
+import { FsError, read as fs_read } from std.fs;
 import { index_of } from std.slice;
 
 pub enum MethodAreaError: i32 {
@@ -464,7 +464,7 @@ pub struct MethodArea {
         }
 
         var path = class_file_path(root, class_name);
-        const source = read_bytes(path) catch (err) {
+        const source = fs_read<[:]u8>(path) catch (err) {
             throw method_area_error_from_fs(err);
         };
         const index = self.load_class_from_bytes(source[..]) catch (err) {
@@ -478,7 +478,7 @@ pub struct MethodArea {
 
     pub fn load_class_file(self: &MethodArea, path: string): usize ! MethodAreaError {
         self.update_roots_from_class_path(path);
-        const source = read_bytes(path) catch (err) {
+        const source = fs_read<[:]u8>(path) catch (err) {
             throw method_area_error_from_fs(err);
         };
         const index = self.load_class_from_bytes(source[..]) catch (err) {
