@@ -24,7 +24,6 @@ import {
     method_access_flags,
     null_ref
 } from .types;
-import { FsError, read_file } from std.fs;
 import { index_of } from std.slice;
 import {
     MethodAreaError,
