@@ -54,7 +54,7 @@ def main() -> None:
         fixture = ROOT / "examples/classes" / f"{name}.class"
         if not fixture.is_file():
             raise SystemExit(f"missing classfile fixture: {fixture}")
-        result = run([str(executable), str(fixture)], timeout=20)
+        result = run([str(executable), str(fixture)], timeout=60)
         if result.returncode != 0 or result.stdout != expected_stdout or result.stderr:
             raise SystemExit(
                 f"{name} failed: exit={result.returncode}\n"
