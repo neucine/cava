@@ -1,6 +1,8 @@
 import { execute_method_area_with_runtime, execution_exit_code, print_execution_error } from .engine;
 import { VM } from .vm;
-import { Runtime, new_runtime } from .runtime;
+import { Runtime, new_runtime_with_trace } from .runtime;
+import { load_settings, trace } from .settings;
+import { ConfigError } from std.config;
 import { args } from std.process;
 
 struct ExecuteEntryRequest {
@@ -54,8 +56,8 @@ fn run_class_file_with_vm(vm: &VM, request: RunClassFileRequest): i32 {
     });
 }
 
-fn run_class_file(path: string, java_args: []const string): i32 {
-    const runtime = new_runtime();
+fn run_class_file(path: string, java_args: []const string, trace_enabled: bool): i32 {
+    const runtime = new_runtime_with_trace(trace_enabled);
     const code = runtime.state.with_result<RunClassFileRequest, i32>(RunClassFileRequest {
         runtime: runtime.alias_handles(),
         path: path,
@@ -69,6 +71,15 @@ fn run_class_file(path: string, java_args: []const string): i32 {
 }
 
 fn main(): i32 {
+    load_settings() catch (problem) {
+        switch problem {
+            .invalid_value => println("invalid configuration: CAVA_TRACE expects true, false, yes, no, on, off, 1, or 0");
+            .environment => println("configuration error: environment snapshot failed");
+            .duplicate_setting => println("configuration error: duplicate setting");
+        }
+        return 2;
+    };
+    const trace_enabled = trace.get();
     var values = args();
     var code: i32 = 64;
     if values.len() >= 2 {
@@ -79,7 +90,7 @@ fn main(): i32 {
             java_args.push(values[index].clone());
             index = index + 1;
         }
-        code = run_class_file(class_path, java_args[..]);
+        code = run_class_file(class_path, java_args[..], trace_enabled);
     } else {
         println("usage: cava <classfile> [args...]");
     }

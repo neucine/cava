@@ -1,4 +1,4 @@
-import { VM, new_vm } from .vm;
+import { VM, new_vm_with_trace } from .vm;
 import { ArrayAccess } from .array_access;
 import { ClassInitializers, new_class_initializers } from .class_initialization;
 import std.sync;
@@ -59,7 +59,7 @@ pub struct Runtime {
                 assert(false);
                 return;
             };
-            if worker is actual {
+            if take worker is actual {
                 switch actual.handle.join() {
                     .settled => {}
                     .retry => unreachable;
@@ -79,7 +79,11 @@ pub struct Runtime {
 }
 
 pub fn new_runtime(): Runtime {
-    const vm = new_vm();
+    return new_runtime_with_trace(false);
+}
+
+pub fn new_runtime_with_trace(trace_enabled: bool): Runtime {
+    const vm = new_vm_with_trace(trace_enabled);
     const arrays = ArrayAccess {
         storage: vm.heap.arrays
     };

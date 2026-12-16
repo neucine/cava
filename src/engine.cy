@@ -156,6 +156,7 @@ pub struct Context {
     pub frame: Frame;
     pub code: []const u8;
     pub constant_pool: []const Constant;
+    pub trace_enabled: bool = false;
 
     pub fn read_u1(self: &Context): u8 {
         const index = (self.frame.pc + self.frame.offset) as usize;
@@ -381,7 +382,8 @@ fn execute_method_frame_body(runtime: ?Runtime, vm: &VM, class_index: usize, met
         method_index: method_index,
         frame: frame,
         code: code_snapshot[..],
-        constant_pool: pool_snapshot[..]
+        constant_pool: pool_snapshot[..],
+        trace_enabled: vm.trace_enabled
     };
 
     if context.runtime is active_runtime {

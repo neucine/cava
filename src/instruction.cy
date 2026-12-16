@@ -7,7 +7,6 @@ import { VM } from .vm;
 import { new_vm } from .vm;
 import { execute_native_method } from .native;
 import { Class, Field, InstructionError, Method, Reference, ReferenceKind, Value, array_component_descriptor, byte_buffer, class_access_flags, field_access_flags, method_access_flags, method_argument_count, null_ref, reference_array_component_descriptor, reference_array_descriptor } from .types;
-import { Env } from std.process;
 
 pub enum Opcode: i32 {
     unsupported = 256,
@@ -5012,7 +5011,7 @@ pub fn execute_frame_next(context: &Context, class_name: string, method_name: st
 }
 
 pub fn trace_frame_instruction(context: &Context, class_name: string, method_name: string, instruction: Instruction): void {
-    if instruction_trace_enabled() {
+    if context.trace_enabled {
         print("trace ");
         print(class_name);
         print(".");
@@ -5147,7 +5146,7 @@ pub fn execute_next(context: &Context, vm: &VM): void ! InstructionError {
         throw error_value;
     };
 
-    if instruction_trace_enabled() {
+    if instruction_trace_enabled(vm) {
         trace_instruction(context, vm, pc, instruction);
     }
 
@@ -5224,13 +5223,8 @@ pub fn print_instruction_error_context(context: &Context, vm: &VM, error_value: 
     }
 }
 
-fn instruction_trace_enabled(): bool {
-    var env = Env.load() catch (problem) { return false; };
-    if env["CAVA_TRACE"] is value {
-        const enabled = value != "" and value != "0";
-        return enabled;
-    }
-    return false;
+pub fn instruction_trace_enabled(vm: &VM): bool {
+    return vm.trace_enabled;
 }
 
 fn opcode_name(opcode: Opcode): string {
@@ -5465,7 +5459,8 @@ pub fn execute_method(method: &Method): FrameResult ! InstructionError {
         method_index: 0,
         frame: frame,
         code: code[..],
-        constant_pool: constant_pool[..]
+        constant_pool: constant_pool[..],
+        trace_enabled: vm.trace_enabled
     };
 
     while context.frame.pc < method.code_len {

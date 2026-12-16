@@ -6,6 +6,7 @@ import { SyncStatus } from std.sync;
 pub struct VM {
     pub method_area: MethodArea;
     pub heap: Heap;
+    pub trace_enabled: bool;
 
     pub fn clear(self: &VM): void {
         self.heap.clear();
@@ -188,8 +189,13 @@ pub struct VM {
 }
 
 pub fn new_vm(): VM {
+    return new_vm_with_trace(false);
+}
+
+pub fn new_vm_with_trace(trace_enabled: bool): VM {
     return VM {
         method_area: new_method_area(),
         heap: new_heap(),
+        trace_enabled: trace_enabled,
     };
 }
